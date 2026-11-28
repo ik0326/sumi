@@ -24,6 +24,7 @@ T = {
 "Choose a Template": "テンプレートを選ぶ", "Choose a Template…": "テンプレートを選ぶ…",
 "Toggle Preview": "プレビューを切り替え", "Toggle Side by Side": "左右分割を切り替え",
 "Toggle Distraction Free": "集中モードを切り替え", "Toggle Sidebar": "サイドバーを切り替え",
+"Float on Top": "常に手前に表示", "Float on Top (⌃⌘T)": "常に手前に表示 (⌃⌘T)",
 "Search Notes": "ノートを検索", "Search All Notes": "すべてのノートを検索", "Go Back": "戻る", "Go Forward": "進む",
 "Open Next Note": "次のノートを開く", "Open Previous Note": "前のノートを開く", "Focus Sidebar": "サイドバーへ移動",
 "Focus Note List": "ノート一覧へ移動", "Focus Editor": "エディタへ移動", "Focus Title": "タイトルへ移動",

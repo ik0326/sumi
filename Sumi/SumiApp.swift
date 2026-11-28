@@ -135,9 +135,31 @@ struct NoteWindowChrome: ViewModifier {
             .sheet(item: Binding(get: { app.ai }, set: { app.ai = $0 })) { request in
                 AIPanelView(request: request).environment(app)
             }
+            .background(WindowLevel(floating: app.alwaysOnTop))
             .onAppear { if activeState == .key { AppState.focused = app } }
             .onChange(of: activeState) { if activeState == .key { AppState.focused = app } }
             .modifier(ThemedWindow())
+    }
+}
+
+/// Raises the hosting window above other apps' windows (and over full-screen spaces) while `floating` is true.
+struct WindowLevel: NSViewRepresentable {
+    let floating: Bool
+
+    func makeNSView(context: Context) -> NSView { NSView() }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        let floating = floating
+        // The view is not in a window yet on the first update.
+        DispatchQueue.main.async {
+            guard let window = view.window else { return }
+            window.level = floating ? .floating : .normal
+            if floating {
+                window.collectionBehavior.insert(.fullScreenAuxiliary)
+            } else {
+                window.collectionBehavior.remove(.fullScreenAuxiliary)
+            }
+        }
     }
 }
 
@@ -170,6 +192,7 @@ struct QuickNoteView: View {
             let state = AppState(store: store)
             state.selectedNoteID = noteID
             state.isQuickNote = true
+            state.alwaysOnTop = UserDefaults.standard.bool(forKey: AppState.quickNoteOnTopKey)
             state.openQuickNoteWindow = { id in openWindow(id: "quick", value: id) }
             app = state
             // A fresh note starts at its title; a note that is continued starts in the text.
@@ -212,6 +235,11 @@ struct AppCommands: Commands {
                 .keyboardShortcut("e", modifiers: [.command, .shift])
             item("Export as HTML…", "export-as-html:export")
             item("Print / Save as PDF…", "export-print:print")
+        }
+
+        CommandGroup(before: .windowArrangement) {
+            item("Float on Top", "window:toggle-always-on-top").keyboardShortcut("t", modifiers: [.command, .control])
+            Divider()
         }
 
         CommandGroup(replacing: .saveItem) {

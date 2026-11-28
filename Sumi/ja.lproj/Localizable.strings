@@ -43,6 +43,8 @@
 "Toggle Side by Side" = "左右分割を切り替え";
 "Toggle Distraction Free" = "集中モードを切り替え";
 "Toggle Sidebar" = "サイドバーを切り替え";
+"Float on Top" = "常に手前に表示";
+"Float on Top (⌃⌘T)" = "常に手前に表示 (⌃⌘T)";
 "Search Notes" = "ノートを検索";
 "Search All Notes" = "すべてのノートを検索";
 "Go Back" = "戻る";

@@ -91,6 +91,11 @@ final class AppState {
     var viewMode: ViewMode = .edit
     var sidebarVisible = true
     var distractionFree = false
+    /// Keeps this window above other apps' windows. Quick Note windows remember it for next time.
+    var alwaysOnTop = false {
+        didSet { if isQuickNote { UserDefaults.standard.set(alwaysOnTop, forKey: Self.quickNoteOnTopKey) } }
+    }
+    static let quickNoteOnTopKey = "quickNoteAlwaysOnTop"
     var telescope: TelescopeMode?
     var editorReloadToken = 0
     var showRevisions = false
@@ -126,6 +131,7 @@ final class AppState {
         .init(id: "view:toggle-side-by-side", title: "Toggle Side by Side", keys: "⌘P"),
         .init(id: "view:toggle-distraction-free", title: "Toggle Distraction Free", keys: "⌘⇧D"),
         .init(id: "view:toggle-sidebar", title: "Toggle Sidebar", keys: "⌘/"),
+        .init(id: "window:toggle-always-on-top", title: "Float on Top", keys: "⌃⌘T"),
         .init(id: "core:find", title: "Search Notes", keys: "⌘⇧F"),
         .init(id: "core:find-global", title: "Search All Notes", keys: "⌘⌥⇧F"),
         .init(id: "core:navigate-back", title: "Go Back", keys: "⌘←"),
@@ -229,6 +235,7 @@ final class AppState {
             withAnimation {
                 if distractionFree { distractionFree = false; sidebarVisible = true } else { sidebarVisible.toggle() }
             }
+        case "window:toggle-always-on-top": alwaysOnTop.toggle()
         case "core:find": focusSearch()
         case "core:find-global":
             sidebar = .all

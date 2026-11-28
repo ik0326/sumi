@@ -72,6 +72,10 @@ struct EditorPane: View {
                     Image(systemName: "eye").tag(ViewMode.preview).help("Preview (⌘E)")
                 }
                 .pickerStyle(.segmented)
+                Button { app.run("window:toggle-always-on-top") } label: {
+                    Image(systemName: app.alwaysOnTop ? "pin.fill" : "pin")
+                }
+                .help("Float on Top (⌃⌘T)")
                 if store.fileURL == nil {
                     Button { app.run("view:toggle-distraction-free") } label: {
                         Image(systemName: app.distractionFree ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")

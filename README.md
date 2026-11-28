@@ -80,6 +80,7 @@ The first launch creates a **Welcome to Sumi** note that walks through the featu
 | `⌘K` | Telescope: find notes, commands, notebooks and tags |
 | `⌘E` / `⌘P` | Preview / side by side |
 | `⌘⇧D` | Distraction free |
+| `⌃⌘T` | Float on top (keep the window above other apps) |
 | `⌘J` | Note actions |
 | `⌘⇧A` | AI actions |
 | `⌘,` | Settings (language, Vim, themes, sync, keys, plugins) |
