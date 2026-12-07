@@ -12,26 +12,21 @@ final class CLIProtocolTests: XCTestCase {
 
     func testRoundTripKeepsAwkwardPaths() throws {
         for path in ["/tmp/a b.md", "/Users/me/メモ/日記.md", "/x/#1 & 2=3+4?.md", "/x/100%.md"] {
-            let url = try XCTUnwrap(CLIProtocol.openURL(path: path, instance: "main", wait: nil))
-            XCTAssertEqual(CLIProtocol.parseOpen(url), .init(path: path, instance: "main", wait: nil), path)
+            let url = try XCTUnwrap(CLIProtocol.openURL(path: path))
+            XCTAssertEqual(CLIProtocol.parseOpen(url), .init(path: path), path)
         }
     }
 
-    func testWaitTokenRoundTrips() throws {
-        let url = try XCTUnwrap(CLIProtocol.openURL(path: "/a.md", instance: "T1", wait: "T1"))
-        XCTAssertEqual(CLIProtocol.parseOpen(url), .init(path: "/a.md", instance: "T1", wait: "T1"))
-    }
-
-    /// The URL is never a plain file URL: that would drop the instance and the wait token.
     func testOpenURLIsAlwaysASumiURL() throws {
-        let built: URL? = CLIProtocol.openURL(path: "/a.md", instance: "main", wait: nil)
-        let url = try XCTUnwrap(built)
+        let url = try XCTUnwrap(CLIProtocol.openURL(path: "/a.md"))
         XCTAssertEqual(url.scheme, CLIProtocol.scheme)
         XCTAssertFalse(url.isFileURL)
     }
 
-    func testMissingInstanceMeansMain() {
-        XCTAssertEqual(CLIProtocol.parseOpen(URL(string: "sumi://open?path=/a.md")!)?.instance, WindowTarget.mainInstance)
+    /// Sumi 0.10's command also sent `instance` and `wait`; they mean nothing now.
+    func testOldParametersAreIgnored() {
+        let url = URL(string: "sumi://open?path=/a.md&instance=X&wait=T")!
+        XCTAssertEqual(CLIProtocol.parseOpen(url), .init(path: "/a.md"))
     }
 
     func testRejectsRelativeAndForeignURLs() {
@@ -39,10 +34,5 @@ final class CLIProtocolTests: XCTestCase {
         XCTAssertNil(CLIProtocol.parseOpen(URL(string: "sumi://config?path=/a.md")!))
         XCTAssertNil(CLIProtocol.parseOpen(URL(string: "https://open?path=/a.md")!))
         XCTAssertNil(CLIProtocol.parseOpen(URL(string: "sumi://open")!))
-    }
-
-    func testWindowTargetURL() {
-        XCTAssertEqual(WindowTarget(path: "/tmp/a.md").url.path, "/tmp/a.md")
-        XCTAssertEqual(WindowTarget(path: "/tmp/a.md").instance, WindowTarget.mainInstance)
     }
 }
