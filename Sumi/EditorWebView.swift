@@ -83,6 +83,7 @@ struct EditorWebView: NSViewRepresentable {
         #endif
         context.coordinator.webView = webView
         app.editor.webView = webView
+        app.editor.isReady = false
         webView.load(URLRequest(url: URL(string: "sumi://app/index.html")!))
         return webView
     }
@@ -145,6 +146,7 @@ struct EditorWebView: NSViewRepresentable {
             defer { pluginVersion = v }
             guard let old = pluginVersion, old != v, let webView else { return }
             ready = false
+            app.editor.isReady = false
             notePushed = false
             pushedMode = nil
             pushedOptions = nil
@@ -201,12 +203,14 @@ struct EditorWebView: NSViewRepresentable {
             switch type {
             case "ready":
                 ready = true
+                app.editor.isReady = true
                 let plugins = Customization.shared.plugins
                 if !plugins.isEmpty {
                     app.editor.call("loadPlugins", plugins.map { ["name": $0.name, "code": $0.code] })
                 }
                 sync()
                 pullClipboard()
+                if app.editor.focusWhenReady { app.editor.focus() }
             case "change":
                 if let id = msg["id"] as? String, let body = msg["body"] as? String {
                     if id == pushedID { editorBody = body }
@@ -328,6 +332,7 @@ struct EditorWebView: NSViewRepresentable {
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
             ready = false
+            app.editor.isReady = false
             notePushed = false
             pushedMode = nil
             pushedOptions = nil

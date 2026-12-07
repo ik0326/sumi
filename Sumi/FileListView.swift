@@ -84,9 +84,7 @@ struct FileListView: View {
 
     /// Moves to the editor once it shows the selected file.
     private func focusEditor() -> KeyPress.Result {
-        guard let selected = app.selectedFile, app.file?.path == selected else { return .ignored }
-        app.editing.editor.focus()
-        return .handled
+        app.focusFileEditor() ? .handled : .ignored
     }
 
     /// The shown file's text as edited, so its row follows the typing.

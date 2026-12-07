@@ -7,6 +7,10 @@ import WebKit
 @MainActor
 final class EditorController {
     weak var webView: WKWebView?
+    /// Set by the editor once its page has loaded and shows the note.
+    var isReady = false
+    /// A focus request that came before the page was ready; carried out once it is.
+    var focusWhenReady = false
 
     var hasFocus: Bool {
         guard let webView else { return false }
@@ -36,7 +40,12 @@ final class EditorController {
     }
 
     func focus() {
-        guard let webView else { return }
+        // A file's editor is new each time a file is opened: wait for its page.
+        guard let webView, isReady else {
+            focusWhenReady = true
+            return
+        }
+        focusWhenReady = false
         webView.window?.makeFirstResponder(webView)
         call("focus")
     }
@@ -599,7 +608,11 @@ final class AppState {
 
     /// Shows a file of the selected folder in the editor once the file shown now is saved.
     /// While that save runs, a later choice wins. nil takes the file away.
+    /// Set when the editor was asked for before the selected file was open.
+    private var focusFileWhenOpen = false
+
     func select(file path: String?) {
+        if path != selectedFile { focusFileWhenOpen = false }
         selectedFile = path
         fileFailed = nil
         guard path != file?.path else { return }
@@ -634,6 +647,22 @@ final class AppState {
         state.viewMode = viewMode
         state.host = self
         file = OpenFile(path: path, store: store, app: state)
+        if focusFileWhenOpen {
+            focusFileWhenOpen = false
+            state.editor.focus()
+        }
+    }
+
+    /// Asks for the editor of the selected file. When that file is still being opened (the previous one
+    /// is saving), the editor is focused as soon as it is shown.
+    func focusFileEditor() -> Bool {
+        guard let selected = selectedFile else { return false }
+        if let file, file.path == selected {
+            file.app.editor.focus()
+        } else {
+            focusFileWhenOpen = true
+        }
+        return true
     }
 
     /// Saves the file in the editor and takes it away (its folder was left or removed).
