@@ -89,6 +89,7 @@ App 側では `application(_:open:)` が `sumi://` の URL を受け取り、`Fi
 
 ### -w（待つ）
 
+- `-w` のときは常に新しいウインドウで開く（既にあるウインドウを前面に出すだけでは、どのウインドウを待てばよいかが決まらないため）
 - CLI は開くたびにランダムなトークンを付け、そのトークンのウインドウが閉じたことを知らせる分散通知 `local.sumi.Sumi.windowClosed`（userInfo: `token`）を待つ
 - App がそのウインドウを閉じたとき、または App が終了したとき（`NSWorkspace.didTerminateApplicationNotification`）に待つのをやめる
 - 用途: `git config --global core.editor "sumi -w"`
@@ -136,11 +137,14 @@ App 側では `application(_:open:)` が `sumi://` の URL を受け取り、`Fi
 - 記録する場面: `sumi`、`⌘O`、Finder、Dock へのドロップで開いたとき
 - 一覧を出すときに存在しないものは除く
 - 「ファイル › 最近使った項目を開く」のサブメニューに出す。末尾に「メニューを消去」を置く
-- Telescope（⌘K）の通常の候補に、ノートとは別の区分として出す
+- Telescope（⌘K）では、文字を入力したときに、名前が合う最近使った項目をノートより上に出す。何も入力していないときは出さない（⌘K → Return で最新のノートを開く今の使い方を変えないため）
 
 ## コマンドのインストール
 
-- Sumi メニューと設定画面（一般）に「'sumi' コマンドをインストール…」を置く
+- VS Code の「Shell Command: Install 'code' command in PATH」と同じく、アプリの中から設定する。入口は Sumi メニュー、Telescope のコマンド（`>`）、設定 › 一般の3つ
+- コマンドは「'sumi' コマンドを PATH にインストール」と「'sumi' コマンドを PATH からアンインストール」。アプリのコマンドとして登録するので、`keymap.json` でキーも割り当てられる
+- 設定画面には、インストール済みかどうかと、インストール／アンインストールのボタンを出す
+- アンインストールで消すのは、`/usr/local/bin/sumi` がいずれかの Sumi.app の中のコマンドを指しているときだけ。ほかのプログラムの `sumi` は消さずに「インストールされていません」と知らせる
 - `/usr/local/bin/sumi` から `<Sumi.app>/Contents/Helpers/sumi` へのシンボリックリンクを作る。`/usr/local/bin` がなければ作る
 - 権限がなければ、`osascript` の `do shell script … with administrator privileges` で管理者パスワードを求める
 - `/usr/local/bin/sumi` が既にあり、Sumi 以外を指している場合は、上書きする前に確認する
