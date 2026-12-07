@@ -231,6 +231,8 @@ struct AppCommands: Commands {
     var body: some Commands {
         CommandGroup(after: .appInfo) {
             Button("Check for Updates…") { Updater.shared.checkForUpdates() }
+            Button("Install 'sumi' Command in PATH…") { CommandLineInstaller.install() }
+            Button("Uninstall 'sumi' Command from PATH") { CommandLineInstaller.uninstall() }
             Button("Acknowledgements") {
                 if let url = Bundle.main.resourceURL?.appendingPathComponent("editor/THIRD_PARTY_NOTICES.txt") {
                     NSWorkspace.shared.open(url)

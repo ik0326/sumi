@@ -34,6 +34,7 @@ struct SettingsView: View {
 
     @Environment(LibraryStore.self) private var store
     @State private var syncFailed = false
+    @State private var commandInstalled = CommandLineInstaller.isInstalled
 
     var body: some View {
         TabView {
@@ -88,6 +89,25 @@ struct SettingsView: View {
                 }
                 hint("Sumi asks GitHub once a day whether a newer release exists. Nothing about you or your notes is sent. Updates are accepted only when they carry the developer's signature.")
             }
+            Section("Command Line") {
+                HStack {
+                    Text(L(commandInstalled ? "The sumi command is installed." : "Open files and folders from Terminal: sumi . or sumi file.md"))
+                    Spacer()
+                    if commandInstalled {
+                        Button("Uninstall") {
+                            CommandLineInstaller.uninstall()
+                            commandInstalled = CommandLineInstaller.isInstalled
+                        }
+                    } else {
+                        Button("Install…") {
+                            CommandLineInstaller.install()
+                            commandInstalled = CommandLineInstaller.isInstalled
+                        }
+                    }
+                }
+                hint("Creates /usr/local/bin/sumi, a link to the command inside Sumi. Run sumi --help to see what it can do.")
+            }
+            .onAppear { commandInstalled = CommandLineInstaller.isInstalled }
             Section("Sync") {
                 Toggle("Sync with iCloud Drive", isOn: Binding(
                     get: { store.usingICloud },

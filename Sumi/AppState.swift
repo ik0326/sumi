@@ -135,6 +135,8 @@ final class AppState {
         .init(id: "view:toggle-distraction-free", title: "Toggle Distraction Free", keys: "⌘⇧D"),
         .init(id: "view:toggle-sidebar", title: "Toggle Sidebar", keys: "⌘/"),
         .init(id: "window:toggle-always-on-top", title: "Float on Top", keys: "⌃⌘T"),
+        .init(id: "application:install-command-line", title: "Install 'sumi' Command in PATH"),
+        .init(id: "application:uninstall-command-line", title: "Uninstall 'sumi' Command from PATH"),
         .init(id: "core:find", title: "Search Notes", keys: "⌘⇧F"),
         .init(id: "core:find-global", title: "Search All Notes", keys: "⌘⌥⇧F"),
         .init(id: "core:navigate-back", title: "Go Back", keys: "⌘←"),
@@ -239,6 +241,8 @@ final class AppState {
                 if distractionFree { distractionFree = false; sidebarVisible = true } else { sidebarVisible.toggle() }
             }
         case "window:toggle-always-on-top": alwaysOnTop.toggle()
+        case "application:install-command-line": CommandLineInstaller.install()
+        case "application:uninstall-command-line": CommandLineInstaller.uninstall()
         case "core:find": focusSearch()
         case "core:find-global":
             sidebar = .all
