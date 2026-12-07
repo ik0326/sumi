@@ -686,6 +686,28 @@ final class AppState {
         reloadFolder()
     }
 
+    /// Shows an opened folder in the middle list and, when given, one of its files in the editor.
+    func show(folder: String, file path: String?) {
+        // Folders are not shown inside a workspace or in distraction-free mode.
+        workspace = nil
+        search = ""
+        exitDistractionFree()
+        sidebarVisible = true
+        if sidebar == .folder(folder) {
+            reloadFolder()
+        } else {
+            sidebar = .folder(folder)
+        }
+        if let path { select(file: path) }
+    }
+
+    /// Opens a Markdown file found in an opened folder (Telescope): its folder in the list, the file in the editor.
+    func open(file path: String) {
+        let folder = (path as NSString).deletingLastPathComponent
+        OpenedFolders.shared.open(folder)
+        show(folder: folder, file: path)
+    }
+
     // MARK: Print / HTML
 
     func printNote() {
