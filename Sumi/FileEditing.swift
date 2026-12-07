@@ -36,11 +36,12 @@ final class FileOpener {
         }
     }
 
+    /// `target.path` is canonical. Only regular files and folders are opened: `sumi://` links can come from
+    /// web pages, and reading a device or FIFO could block or never end. Anything else is skipped silently.
     private func open(_ target: WindowTarget) {
-        var isFolder: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: target.path, isDirectory: &isFolder) else { return }
-        RecentItems.shared.add(target.url, isFolder: isFolder.boolValue)
-        let request = Request(target: target, isFolder: isFolder.boolValue)
+        guard let kind = PathResolver.kind(ofCanonical: target.path), kind.isRegularFile || kind.isFolder else { return }
+        RecentItems.shared.add(target.url, isFolder: kind.isFolder)
+        let request = Request(target: target, isFolder: kind.isFolder)
         if let handler { handler(request) } else { pending.append(request) }
     }
 
