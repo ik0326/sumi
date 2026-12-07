@@ -16,6 +16,7 @@ struct NoteListView: View {
         case .status(let s): s.label
         case .tag(let id): "#" + (store.tag(id)?.name ?? "tag")
         case .trash: L("Trash")
+        case .folder(let path): (path as NSString).lastPathComponent
         }
     }
 

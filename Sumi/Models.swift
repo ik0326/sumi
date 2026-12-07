@@ -80,6 +80,13 @@ enum SidebarItem: Hashable {
     case status(NoteStatus)
     case tag(String)
     case trash
+    /// A folder opened from outside the library (its canonical path); the middle list shows its Markdown files.
+    case folder(String)
+
+    var folderPath: String? {
+        if case .folder(let path) = self { return path }
+        return nil
+    }
 }
 
 enum SortKey: String, CaseIterable, Identifiable {

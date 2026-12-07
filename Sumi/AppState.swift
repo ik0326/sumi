@@ -322,7 +322,7 @@ final class AppState {
         case .book(let id): bookId = id
         case .status(let s): status = s
         case .tag(let t): tagIds = [t]
-        case .trash: sidebar = .all
+        case .trash, .folder: sidebar = .all
         case .all: break
         }
         if bookId == nil { bookId = workspace }

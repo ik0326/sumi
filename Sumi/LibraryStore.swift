@@ -562,6 +562,9 @@ final class LibraryStore {
             hideFinished = false
         case .tag(let t):
             result = notes.values.filter { !$0.trashed && $0.tagIds.contains(t) }
+        case .folder:
+            // A folder's list holds files, never notes.
+            result = []
         }
         if let workspace, item != .trash {
             let inside = descendants(of: workspace).union([workspace])
