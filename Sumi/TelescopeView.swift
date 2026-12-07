@@ -77,7 +77,8 @@ struct TelescopeView: View {
                 .map { url in
                     Item(id: "file:" + url.path, icon: "doc", title: url.lastPathComponent,
                          detail: (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath) {
-                        app.open(file: url.path)
+                        // Through the main window, also from a Quick Note window, whose own state shows only its note.
+                        FileOpener.shared.open([url])
                     }
                 }
             out += store.notes.values

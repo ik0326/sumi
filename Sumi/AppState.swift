@@ -687,13 +687,6 @@ final class AppState {
         if let path { select(file: path) }
     }
 
-    /// Opens a Markdown file found in an opened folder (Telescope): its folder in the list, the file in the editor.
-    func open(file path: String) {
-        let folder = (path as NSString).deletingLastPathComponent
-        OpenedFolders.shared.open(folder)
-        show(folder: folder, file: path)
-    }
-
     // MARK: Print / HTML
 
     func printNote() {
