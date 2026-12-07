@@ -31,9 +31,9 @@ struct SumiApp: App {
 
         WindowGroup("Markdown File", id: "file", for: WindowTarget.self) { $target in
             if let target {
-                FileNoteView(url: target.url)
+                // Told on a real close, after saving; onDisappear also fires for hidden tabs.
+                FileNoteView(url: target.url, onClosed: { CommandLineBridge.windowClosed(target) })
                     .frame(minWidth: 420, minHeight: 300)
-                    .onDisappear { CommandLineBridge.windowClosed(target) }
             } else {
                 DismissOnAppear()
             }
@@ -42,9 +42,8 @@ struct SumiApp: App {
 
         WindowGroup("Folder", id: "folder", for: WindowTarget.self) { $target in
             if let target {
-                FolderView(target: target)
+                FolderView(target: target, onClosed: { CommandLineBridge.windowClosed(target) })
                     .frame(minWidth: 640, minHeight: 360)
-                    .onDisappear { CommandLineBridge.windowClosed(target) }
             } else {
                 DismissOnAppear()
             }

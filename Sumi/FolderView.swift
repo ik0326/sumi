@@ -4,11 +4,17 @@ import SwiftUI
 /// Files are edited in place; nothing is added to the library.
 struct FolderView: View {
     let target: WindowTarget
+    /// Called once the window has closed and the shown file is saved.
+    var onClosed: (() -> Void)?
     @State private var scan = FolderScan()
     @State private var loaded = false
     @State private var selection: URL?
     /// The file in the editor; stays put when a folder row is selected.
     @State private var file: URL?
+    /// The file most recently chosen; a switch still waiting for a save gives way to a later choice.
+    @State private var wanted: URL?
+    /// Saves the shown file's editor; nil when no file is shown or it could not be opened.
+    @State private var saveShown: FileNoteView.Saver?
 
     var body: some View {
         NavigationSplitView {
@@ -27,7 +33,7 @@ struct FolderView: View {
             .modifier(ThemedPane(part: .sidebar))
         } detail: {
             if let file {
-                FileNoteView(url: file, showsTitle: false).id(file)
+                FileNoteView(url: file, showsTitle: false, onSaver: { saveShown = $0 }).id(file)
             } else if scan.failed {
                 ContentUnavailableView("This folder could not be opened", systemImage: "folder.badge.questionmark",
                                        description: Text("Check that Sumi is allowed to read it."))
@@ -38,8 +44,26 @@ struct FolderView: View {
         }
         .navigationTitle(target.url.lastPathComponent)
         .navigationDocument(target.url)
+        .background(WindowCloseObserver {
+            // The shown file's editor leaves the close to this view, so the post comes after its save.
+            let saving = saveShown?()
+            Task {
+                await saving?.value
+                onClosed?()
+            }
+        })
         .onChange(of: selection) { _, new in
-            if let new, scan.files.contains(new) { file = new }
+            guard let new, scan.files.contains(new) else { return }
+            wanted = new
+            guard new != file else { return }
+            // The editor's last keystrokes are saved before it is replaced by the next file's.
+            let saving = saveShown?()
+            Task {
+                await saving?.value
+                guard wanted == new, scan.files.contains(new) else { return }
+                saveShown = nil
+                file = new
+            }
         }
         .task { await reload() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -54,6 +78,7 @@ struct FolderView: View {
         scan = fresh
         if let file, !fresh.files.contains(file) {
             self.file = nil
+            saveShown = nil
             selection = nil
         }
         if !loaded {

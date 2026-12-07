@@ -94,9 +94,17 @@ struct FileNoteView: View {
     let url: URL
     /// False inside a folder window, which shows the folder's name instead.
     var showsTitle = true
+    /// Called once the window has closed and the file is saved, so a waiting `sumi -w` sees the final text.
+    var onClosed: (() -> Void)?
+    /// Inside a folder window: hands over this editor's save step, which the folder window runs before
+    /// switching files and before reporting its own close. The folder window then handles the close.
+    var onSaver: ((@escaping Saver) -> Void)?
     @State private var store: LibraryStore?
     @State private var app: AppState?
     @State private var failed = false
+
+    /// Starts saving right away and returns the task that finishes it.
+    typealias Saver = @MainActor () -> Task<Void, Never>
 
     var body: some View {
         Group {
@@ -114,6 +122,14 @@ struct FileNoteView: View {
             }
         }
         .modifier(DocumentTitle(url: url, enabled: showsTitle))
+        .background(WindowCloseObserver {
+            guard onSaver == nil else { return }
+            let saving = store.flatMap { store in app.map { Self.save(store: store, app: $0) } }
+            Task {
+                await saving?.value
+                onClosed?()
+            }
+        })
         .onAppear {
             guard store == nil, !failed else { return }
             guard let opened = FileStores.store(for: url) else {
@@ -124,8 +140,64 @@ struct FileNoteView: View {
             state.selectedNoteID = LibraryStore.fileNoteID
             store = opened
             app = state
+            onSaver?({ Self.save(store: opened, app: state) })
         }
+        // A fallback; the editor's last keystrokes are saved by the close and switch handling above.
         .onDisappear { store?.flush() }
+    }
+
+    /// Has the editor hand over the text it has not sent yet (typing is sent 200 ms after it stops),
+    /// then writes the file. Messages the page posts before the eval result arrive first.
+    /// The web view is held from the start: a closing window's views may be gone before the task runs.
+    @MainActor
+    static func save(store: LibraryStore, app: AppState) -> Task<Void, Never> {
+        let webView = app.editor.webView
+        return Task {
+            _ = await app.editor.eval("window.sumi.flush(); true")
+            withExtendedLifetime(webView) {}
+            store.flush()
+        }
+    }
+}
+
+/// Calls `onClose` once, when the window holding this view is about to close.
+/// Unlike onDisappear, it does not fire for a window tab that is only hidden.
+struct WindowCloseObserver: NSViewRepresentable {
+    let onClose: @MainActor () -> Void
+
+    func makeNSView(context: Context) -> ObserverView { ObserverView() }
+
+    func updateNSView(_ view: ObserverView, context: Context) { view.onClose = onClose }
+
+    static func dismantleNSView(_ view: ObserverView, coordinator: ()) { view.stopObserving() }
+
+    final class ObserverView: NSView {
+        var onClose: (@MainActor () -> Void)?
+        private var observer: NSObjectProtocol?
+        private var fired = false
+
+        /// The view is not in a window when it is made; it is attached later.
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            stopObserving()
+            guard let window, !fired else { return }
+            observer = NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.windowWillClose() }
+            }
+        }
+
+        func stopObserving() {
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+            observer = nil
+        }
+
+        private func windowWillClose() {
+            guard !fired else { return }
+            fired = true
+            stopObserving()
+            onClose?()
+        }
     }
 }
 

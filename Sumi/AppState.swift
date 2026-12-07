@@ -27,9 +27,12 @@ final class EditorController {
     /// Evaluates JavaScript and returns its (JSON-like) result.
     func eval(_ js: String) async -> Any? {
         guard let webView else { return nil }
-        return await withCheckedContinuation { cont in
+        let value: Any? = await withCheckedContinuation { cont in
             webView.evaluateJavaScript(js) { value, _ in cont.resume(returning: value) }
         }
+        // Held until the result is in, so a page whose window has closed still finishes the script.
+        withExtendedLifetime(webView) {}
+        return value
     }
 
     func focus() {
