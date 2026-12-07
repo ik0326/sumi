@@ -310,6 +310,7 @@ struct SidebarView: View {
             }
         }
         .padding(.leading, CGFloat(row.depth) * 14 - 6)
+        .background(alignment: .leading) { indentGuides(depth: row.depth) }
         .help((row.path as NSString).abbreviatingWithTildeInPath)
         .tag(SidebarItem.folder(row.path))
         .contextMenu {
@@ -322,6 +323,21 @@ struct SidebarView: View {
                 Button("Remove from Sidebar") { removeFolder(row.path) }
             }
         }
+    }
+
+    /// Faint vertical lines under the triangle of each folder this row is in, so the levels are easy to follow.
+    /// They reach past the row's own height to meet the rows above and below.
+    private func indentGuides(depth: Int) -> some View {
+        ZStack(alignment: .leading) {
+            ForEach(0..<depth, id: \.self) { level in
+                Rectangle()
+                    .fill(Color.secondary.opacity(0.3))
+                    .frame(width: 1)
+                    .offset(x: CGFloat(level) * 14)
+            }
+        }
+        .padding(.vertical, -6)
+        .allowsHitTesting(false)
     }
 
     /// `l` on a folder, as in a file tree: opens it when it is closed and has subfolders.
