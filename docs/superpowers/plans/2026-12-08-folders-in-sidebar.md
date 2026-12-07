@@ -1003,6 +1003,8 @@ final class OpenFile {
     }
 
     private func openEditor(_ path: String?) {
+        // Edits that reached the store while it was being saved are written too.
+        file?.store.flush()
         guard let path else {
             file = nil
             return
@@ -1038,9 +1040,12 @@ final class OpenFile {
             guard generation == listingGeneration, sidebar?.folderPath == path else { return }
             folderListing = listing
             // The shown file was deleted or moved meanwhile: close it without saving, which would bring it back.
-            if let selected = selectedFile, PathResolver.canonicalPath(selected) == nil {
-                file?.store.forgetFile()
+            // The shown and the chosen file differ while a switch waits for a save: each is checked on its own.
+            if let shown = file, PathResolver.canonicalPath(shown.path) == nil {
+                shown.store.forgetFile()
                 file = nil
+            }
+            if let selected = selectedFile, PathResolver.canonicalPath(selected) == nil {
                 selectedFile = nil
             }
         }
@@ -1368,7 +1373,8 @@ EOF
             if let path = app.sidebar?.folderPath, press.key == .rightArrow || press.key == .leftArrow,
                press.modifiers.isDisjoint(with: [.command, .option, .control, .shift]) {
                 let open = press.key == .rightArrow
-                guard folders.expanded.contains(path) != open else { return .ignored }
+                guard folders.expanded.contains(path) != open,
+                      folders.rows.contains(where: { $0.path == path && $0.hasChildren }) else { return .ignored }
                 setExpanded(path, open)
                 return .handled
             }
@@ -1611,7 +1617,8 @@ struct FilePlaceholder: View {
             EditorPane()
                 .environment(file.store)
                 .environment(file.app)
-                .id(file.path)
+                // One editor per opened file: a file opened again gets a new state, and its editor must be new too.
+                .id(ObjectIdentifier(file))
                 .sheet(item: Binding(get: { file.app.ai }, set: { file.app.ai = $0 })) { request in
                     AIPanelView(request: request)
                         .environment(file.store)
