@@ -632,14 +632,13 @@ final class AppState {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
-        var types: [UTType] = [.plainText]
-        if let md = UTType(filenameExtension: "md") { types.append(md) }
-        panel.allowedContentTypes = types
+        // Sumi is a Markdown editor: only .md, .markdown and .mdown files are imported.
+        panel.allowedContentTypes = CLIProtocol.markdownExtensions.sorted().compactMap { UTType(filenameExtension: $0) }
         guard panel.runModal() == .OK else { return }
         var bookId: String?
         if case .book(let id) = sidebar { bookId = id }
         var last: String?
-        for url in panel.urls {
+        for url in panel.urls where CLIProtocol.markdownExtensions.contains(url.pathExtension.lowercased()) {
             guard let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
             last = store.createNote(title: url.deletingPathExtension().lastPathComponent, body: text, bookId: bookId)
         }
