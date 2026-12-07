@@ -1137,8 +1137,13 @@ final class OpenedFolders {
 
     var paths: [String] { list.paths }
 
-    /// Every Markdown file in the opened folders' trees.
-    var allFiles: [URL] { files.values.flatMap { $0 } }
+    /// Every Markdown file in the opened folders' trees, once each: a folder opened inside another
+    /// opened folder lists its files twice.
+    var allFiles: [URL] {
+        var byPath: [String: URL] = [:]
+        for url in files.values.joined() { byPath[url.path] = url }
+        return Array(byPath.values)
+    }
 
     /// The rows of the Folders section: each opened folder, and its subfolders when it is expanded.
     var rows: [FolderRow] {
@@ -1762,6 +1767,9 @@ EOF
 
 **Files:**
 - Modify: `Sumi/TelescopeView.swift`
+- Modify: `Sumi/OpenedFolders.swift`（`allFiles` から重複を除く。Task 6 のコードは直してある）
+
+`~/proj` と `~/proj/docs` の両方を開くと、同じファイルが2つの木に入る。そのままでは Telescope の行の `id` が重なるため、`allFiles` はパスごとに1つにする。
 
 - [ ] **Step 1: 見出しをエディタに出ているものから取る**
 
@@ -1807,6 +1815,7 @@ EOF
 
 ```swift
         case .commands:
+            // A file has no title, notebook, tags, status or history: those commands would only beep.
             let forFile = app.file != nil
             out = (AppState.commands + AIAction.allCases.map { AppCommand(id: $0.commandID, title: "AI: " + $0.title) }
                    + Customization.shared.pluginCommands)
@@ -1841,7 +1850,7 @@ EOF
 - [ ] **Step 5: コミット**
 
 ```sh
-git add Sumi/TelescopeView.swift
+git add Sumi/TelescopeView.swift Sumi/OpenedFolders.swift
 git commit -m "$(cat <<'EOF'
 Offer the opened folders' files in Telescope and work on the shown file
 
@@ -1882,6 +1891,8 @@ enum MainWindow {
     /// when it was closed. Activating the app brings its key window forward, not every window: only Launch
     /// Services activation (which the `sumi` command does not ask for when it opens paths) raises them all.
     static func bringForward(reopen: () -> Void) {
+        // A hidden app's windows are not visible; showing them again puts them back where they were.
+        if NSApp.isHidden { NSApp.unhide(nil) }
         if let window, window.isVisible || window.isMiniaturized {
             raise(window)
             return
@@ -2177,6 +2188,43 @@ EOF
 ```
 
 （`git add -A Sumi` は `Sumi/Info.plist` と、消した `FolderView.swift` も含む。`git status --short` で、関係のないファイルが入っていないことを確かめてからコミットする）
+
+---
+
+### Task 10b: ファイルの `[[` をライブラリのノートに向ける（計画の追加）
+
+ファイルはファイル用のストア（ファイルの1ノートだけを持ち、ライブラリとしては保存されない）で編集する。そのため、ファイルの中で `[[` と打つと候補が何も出ず、「新しいノートを作成」を選ぶとノートがファイル用のストアに作られて失われていた。候補・作成・ノートのドロップは、ライブラリ（`host` のストア）に対して行う。
+
+**Files:**
+- Modify: `Sumi/EditorWebView.swift`（`Coordinator`）
+
+- [ ] **Step 1: ライブラリのストアを使う**
+
+`Coordinator` の `weak var webView: WKWebView?` の下に加える:
+
+```swift
+        /// Where `[[` finds and creates notes: the library. A file shown in the main window has a store of
+        /// its own that holds only the file, so links from it go to the main window's library.
+        private var library: LibraryStore { app.host?.store ?? store }
+```
+
+`case "notes":` の `store.notes.values` と `store.book(...)` を `library` のものにする（`let library = library` で1度だけ取る）。`case "createLinked":` は次にする:
+
+```swift
+                    // A file is in no notebook: its new note goes to the library's top level.
+                    let id = library.createNote(title: title, bookId: app.host == nil ? app.selectedNote?.bookId : nil)
+```
+
+`case "dropNote":` の `store.notes[id]` を `library.notes[id]` にする。
+
+- [ ] **Step 2: ビルドとコミット**
+
+ビルドする。期待: `** BUILD SUCCEEDED **`
+
+```sh
+git add Sumi/EditorWebView.swift
+git commit -m "Find and create [[ linked notes in the library while editing a file"
+```
 
 ---
 
@@ -2504,7 +2552,7 @@ git rm Sumi/RecentItems.swift Shared/RecentList.swift SumiTests/RecentListTests.
 grep -rn --include='*.swift' "RecentItems\|RecentList\|RecentEntry\|Open Recent" Sumi Shared SumiTests SumiCLI
 ```
 
-期待: grep は何も出ない
+期待: grep は `Sumi/OpenedFolders.swift` のコメント（`// Open Recent was replaced by this list in 0.11.`）の1行だけ
 
 - [ ] **Step 3: テストとビルド**
 
@@ -2515,7 +2563,7 @@ grep -rn --include='*.swift' "RecentItems\|RecentList\|RecentEntry\|Open Recent"
 - [ ] **Step 4: コミット**
 
 ```sh
-git add Sumi/SumiApp.swift
+git add Sumi/SumiApp.swift   # 消した3つのファイルは git rm で既に入っている
 git commit -m "$(cat <<'EOF'
 Remove Open Recent; opened folders stay in the sidebar instead
 
@@ -2530,7 +2578,7 @@ EOF
 
 **Files:**
 - Modify: `scripts/ja.py`
-- Regenerate: `Sumi/ja.lproj/Localizable.strings`、`Sumi/en.lproj/Localizable.strings`
+- Regenerate: `Sumi/ja.lproj/Localizable.strings`（`Sumi/en.lproj/Localizable.strings` は ja.py では変わらない）
 
 - [ ] **Step 1: ja.py を直す**
 
@@ -2794,8 +2842,9 @@ cd "$SCRATCH/proj"
 | 20 | ⌘O | 「File › Open…」をクリックし、パネルで `$SCRATCH/other` を選んで「開く」をクリック | `other` が加わって選ばれる |
 | 21 | 日本語 | 終了して `SUMI_LOCAL_ROOT="$SCRATCH/lib" build/Build/Products/Debug/Sumi.app/Contents/MacOS/Sumi -AppleLanguages '(ja)' >/dev/null 2>&1 &` | 欄の見出しが「フォルダ」、右クリックに「Finder に表示」「サイドバーから外す」、ファイル未選択で「ファイルを選択」「一覧からファイルを選んでください。」 |
 | 22 | 0.10.0 のウインドウが残らない | （0.10.0 でフォルダ用ウインドウを開いたまま終了していた場合のみ）デバッグ版を起動 | 空のウインドウや古いフォルダ用ウインドウが出ない |
+| 23 | 隠した App | メニュー「Sumi › Hide Sumi」をクリック → `$S .` | Sumi が再び表示され、メインウインドウがいちばん前のキーウインドウになる（隠す前に出ていたクイックノートのウインドウも、隠す前の位置に戻る） |
 
-Telescope に文字を入力したときのファイルの候補は、キー入力を送らない決まりのため画面では確かめない（Task 9 のコードで確かめる）。メニューから Telescope を開き、何も入力していない状態でファイルが出ないことだけを確かめる。
+Telescope に文字を入力したときのファイルの候補と、ファイルの中での `[[` の候補・新しいノートの作成（Task 10b）は、キー入力を送らない決まりのため画面では確かめない（コードで確かめる）。メニューから Telescope を開き、何も入力していない状態でファイルが出ないことだけを確かめる。
 
 **余分なウインドウ（空のクイックノートなど）が開いた場合:** SwiftUI が `sumi://` の URL を自分で受け取って WindowGroup を開いている。`SumiApp.swift` の `WindowGroup("Quick Note", …)` に `.handlesExternalEvents(matching: [])` を付けて、ビルドと確認をやり直す。
 
