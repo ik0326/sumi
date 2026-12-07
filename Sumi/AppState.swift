@@ -45,6 +45,8 @@ final class EditorController {
 /// A Markdown file shown in the main window's editor, edited in place through its own store.
 @MainActor
 final class OpenFile {
+    /// New for each opening, so a file opened again gets a new editor.
+    let id = UUID()
     let path: String
     let store: LibraryStore
     /// The editor's state: the store's one note and the view mode. Window-wide commands go to its `host`.

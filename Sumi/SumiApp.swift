@@ -123,7 +123,7 @@ struct ContentView: View {
                 .environment(file.store)
                 .environment(file.app)
                 // One editor per opened file: a file opened again gets a new state, and its editor must be new too.
-                .id(ObjectIdentifier(file))
+                .id(file.id)
                 .sheet(item: Binding(get: { file.app.ai }, set: { file.app.ai = $0 })) { request in
                     AIPanelView(request: request)
                         .environment(file.store)

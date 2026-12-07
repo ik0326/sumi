@@ -218,7 +218,7 @@ OpenedFolders.shared（App 全体で1つ）
 
 メインウインドウの `AppState` は、ライブラリのストアに固定されている（`let store`）。ライブラリの一覧・サイドバー・履歴も同じ状態を使う。そこで、ストアを差し替えるのではなく、ファイル用に**もう1つの `AppState`** を作り、エディタだけをそれで表示する。0.10.0 のファイル用ウインドウがしていたことを、メインウインドウの中で行う形になる。
 
-- `ContentView` は `app.file` があれば、`EditorPane()` に `.environment(file.store).environment(file.app)` を付けて表示する（`.id(file.path)` でファイルごとに作り直す）。なければ今までどおりライブラリの `EditorPane()`
+- `ContentView` は `app.file` があれば、`EditorPane()` に `.environment(file.store).environment(file.app)` を付けて表示する（`.id(file.id)` で開くたびに作り直す。`id` は `OpenFile` ごとの `UUID`）。なければ今までどおりライブラリの `EditorPane()`
 - ファイル用の状態は `host`（メインの状態、弱参照）を持つ
 - コマンドの受け渡し:
   - メニュー、キー割り当て、プラグインのコマンドは、今までどおり `AppState.focused`（メインウインドウの状態）に届く。ファイルを表示中なら、ウインドウ全体のコマンド（`windowCommands`: 一覧・サイドバーへの移動、戻る・進む、次・前、Telescope、新規ノート、集中モード、サイドバー、常に手前など）以外は、ファイル用の状態に渡す
