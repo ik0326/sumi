@@ -42,7 +42,7 @@ struct SumiApp: App {
 
         WindowGroup("Folder", id: "folder", for: WindowTarget.self) { $target in
             if let target {
-                Text(target.path)
+                FolderView(target: target)
                     .frame(minWidth: 640, minHeight: 360)
                     .onDisappear { CommandLineBridge.windowClosed(target) }
             } else {
