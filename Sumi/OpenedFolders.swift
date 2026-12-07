@@ -28,8 +28,13 @@ final class OpenedFolders {
 
     var paths: [String] { list.paths }
 
-    /// Every Markdown file in the opened folders' trees.
-    var allFiles: [URL] { files.values.flatMap { $0 } }
+    /// Every Markdown file in the opened folders' trees, once each: a folder opened inside another
+    /// opened folder lists its files twice.
+    var allFiles: [URL] {
+        var byPath: [String: URL] = [:]
+        for url in files.values.joined() { byPath[url.path] = url }
+        return Array(byPath.values)
+    }
 
     /// The rows of the Folders section: each opened folder, and its subfolders when it is expanded.
     var rows: [FolderRow] {

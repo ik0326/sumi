@@ -37,7 +37,7 @@ struct TelescopeView: View {
     }
 
     private var headings: [(line: Int, level: Int, text: String)] {
-        guard let body = app.selectedNote?.body else { return [] }
+        guard let body = app.editing.selectedNote?.body else { return [] }
         var out: [(Int, Int, String)] = []
         var fence = false
         for (i, raw) in body.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
@@ -69,13 +69,17 @@ struct TelescopeView: View {
         var out: [Item]
         switch mode {
         case .all:
-            // Recent files and folders only when something is typed, so ⌘K ↩ still opens the latest note.
-            out = q.isEmpty ? [] : RecentItems.shared.entries.map { entry in
-                Item(id: "recent:" + entry.path, icon: entry.isFolder ? "folder" : "doc",
-                     title: entry.name, detail: (entry.path as NSString).abbreviatingWithTildeInPath) {
-                    RecentItems.shared.open(entry)
+            // Files of the opened folders only when something is typed, so ⌘K ↩ still opens the latest note.
+            out = q.isEmpty ? [] : OpenedFolders.shared.allFiles
+                .filter { matches($0.lastPathComponent, q) }
+                .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+                .prefix(20)
+                .map { url in
+                    Item(id: "file:" + url.path, icon: "doc", title: url.lastPathComponent,
+                         detail: (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath) {
+                        app.open(file: url.path)
+                    }
                 }
-            }
             out += store.notes.values
                 .filter { !$0.trashed }
                 .sorted { $0.updatedAt > $1.updatedAt }
@@ -85,10 +89,14 @@ struct TelescopeView: View {
                     }
                 }
         case .commands:
+            // A file has no title, notebook, tags, status or history: those commands would only beep.
+            let forFile = app.file != nil
             out = (AppState.commands + AIAction.allCases.map { AppCommand(id: $0.commandID, title: "AI: " + $0.title) }
-                   + Customization.shared.pluginCommands).map { c in
-                Item(id: c.id, icon: "command", title: c.title, detail: c.keys) { app.run(c.id) }
-            }
+                   + Customization.shared.pluginCommands)
+                .filter { !forFile || !AppState.isNoteOnly($0.id) }
+                .map { c in
+                    Item(id: c.id, icon: "command", title: c.title, detail: c.keys) { app.run(c.id) }
+                }
         case .notebooks:
             out = store.flatBooks.map { e in
                 Item(id: e.book.id, icon: "book.closed", title: String(repeating: "   ", count: e.depth) + e.book.name,
@@ -121,8 +129,10 @@ struct TelescopeView: View {
                 }
             }
         case .ai:
-            out = AIAction.allCases.map { a in
-                Item(id: a.commandID, icon: a.symbol, title: a.title) { app.startAI(a) }
+            // A file has no title or tags to set.
+            let forFile = app.file != nil
+            out = AIAction.allCases.filter { !forFile || !AppState.isNoteOnly($0.commandID) }.map { a in
+                Item(id: a.commandID, icon: a.symbol, title: a.title) { app.editing.startAI(a) }
             }
         case .templates:
             out = store.templates.map { n in
@@ -132,8 +142,8 @@ struct TelescopeView: View {
             out = headings.map { h in
                 Item(id: "h\(h.line)", icon: "number", title: String(repeating: "   ", count: h.level - 1) + h.text,
                      detail: "Ln \(h.line)") {
-                    app.editor.call("gotoLine", ["line": h.line, "text": h.text])
-                    DispatchQueue.main.async { app.editor.focus() }
+                    app.editing.editor.call("gotoLine", ["line": h.line, "text": h.text])
+                    DispatchQueue.main.async { app.editing.editor.focus() }
                 }
             }
         case .moveToBook:
