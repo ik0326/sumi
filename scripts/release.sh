@@ -25,10 +25,12 @@ xcodebuild -project Sumi.xcodeproj -scheme Sumi -configuration Release -derivedD
 APP="$OUT/dd/Build/Products/Release/Sumi.app"
 [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")" = "$VERSION" ]
 # Debug symbols can carry the build machine's paths: remove them, then sign again.
-strip -S -x "$APP/Contents/MacOS/Sumi" 2>/dev/null
+strip -S -x "$APP/Contents/MacOS/Sumi" "$APP/Contents/Helpers/sumi" 2>/dev/null
+codesign --force --sign - "$APP/Contents/Helpers/sumi"
 codesign --force --sign - --preserve-metadata=entitlements,flags "$APP"
 codesign --verify --deep --strict "$APP"
 [ "$(lipo -archs "$APP/Contents/MacOS/Sumi" | tr ' ' '\n' | sort | tr '\n' ' ')" = "arm64 x86_64 " ]
+[ "$(lipo -archs "$APP/Contents/Helpers/sumi" | tr ' ' '\n' | sort | tr '\n' ' ')" = "arm64 x86_64 " ]
 LEAKS=$(grep -rl "$HOME" "$APP" || true)
 if [ -n "$LEAKS" ]; then
   echo "The build contains your home folder path in:"; echo "$LEAKS"
