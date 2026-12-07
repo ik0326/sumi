@@ -294,7 +294,7 @@
 "New Sub-notebook…" = "新規サブノートブック…";
 "Rename…" = "名前を変更…";
 "Delete…" = "削除…";
-"Open File…" = "ファイルを開く…";
+"Open…" = "開く…";
 "Markdown File" = "Markdown ファイル";
 "Show in Finder" = "Finder に表示";
 "This file could not be opened" = "このファイルは開けませんでした";

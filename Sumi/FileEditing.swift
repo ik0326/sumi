@@ -48,8 +48,9 @@ final class FileOpener {
     func choose() {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = false
-        panel.allowedContentTypes = ["md", "markdown", "mdown", "txt"].compactMap { UTType(filenameExtension: $0) }
+        // Folders open in folder windows, like `sumi .`.
+        panel.canChooseDirectories = true
+        panel.allowedContentTypes = ["md", "markdown", "mdown", "txt"].compactMap { UTType(filenameExtension: $0) } + [.folder]
         if panel.runModal() == .OK { open(panel.urls) }
     }
 }

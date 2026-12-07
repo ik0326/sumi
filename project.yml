@@ -40,6 +40,13 @@ targets:
             LSHandlerRank: Alternate
             LSItemContentTypes:
               - net.daringfireball.markdown
+          # Folders dropped on the Dock icon or opened with Finder's Open With open folder windows.
+          # Alternate: Sumi never becomes the default app for folders.
+          - CFBundleTypeName: Folder
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.folder
         CFBundleURLTypes:
           - CFBundleURLName: local.sumi.Sumi.open
             CFBundleURLSchemes:

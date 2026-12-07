@@ -246,7 +246,7 @@ struct AppCommands: Commands {
             item("New Notebook…", "core:new-notebook").keyboardShortcut("n", modifiers: [.command, .shift])
             item("Choose a Template…", "core:choose-template").keyboardShortcut("t")
             Divider()
-            Button("Open File…") { FileOpener.shared.choose() }.keyboardShortcut("o")
+            Button("Open…") { FileOpener.shared.choose() }.keyboardShortcut("o")
             Menu("Open Recent") {
                 let entries = RecentItems.shared.entries
                 ForEach(entries) { entry in
