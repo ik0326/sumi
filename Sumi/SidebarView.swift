@@ -101,8 +101,8 @@ struct SidebarView: View {
 
             if app.workspace == nil, !folders.paths.isEmpty {
                 Section {
-                    ForEach(folders.rows, id: \.self) { row in
-                        folderRow(row)
+                    ForEach(Array(folders.rows.enumerated()), id: \.element) { index, row in
+                        folderRow(row, guides: index < folders.guides.count ? folders.guides[index] : [])
                     }
                 } header: {
                     HStack {
@@ -284,7 +284,7 @@ struct SidebarView: View {
     }
 
     /// A folder of the Folders section. Like notebooks, a triangle opens and closes its subfolders.
-    private func folderRow(_ row: FolderRow) -> some View {
+    private func folderRow(_ row: FolderRow, guides: [Bool]) -> some View {
         let unavailable = folders.unavailable.contains(row.path)
         return HStack(spacing: 2) {
             if row.hasChildren {
@@ -310,7 +310,7 @@ struct SidebarView: View {
             }
         }
         .padding(.leading, CGFloat(row.depth) * 14 - 6)
-        .background(alignment: .leading) { indentGuides(for: row) }
+        .background(alignment: .leading) { indentGuides(depth: row.depth, goesOn: guides, hasChildren: row.hasChildren) }
         .help((row.path as NSString).abbreviatingWithTildeInPath)
         .tag(SidebarItem.folder(row.path))
         .contextMenu {
@@ -328,36 +328,27 @@ struct SidebarView: View {
     /// Tree lines, drawn faintly so the levels are easy to follow: a vertical line under the triangle of each
     /// folder this row is in, and a short horizontal line into this row (├─, or └─ on the last subfolder).
     /// They reach past the row's own height to meet the rows above and below.
-    private func indentGuides(for row: FolderRow) -> some View {
-        let rows = folders.rows
-        let index = rows.firstIndex(of: row) ?? 0
-        // Whether the folder at `level` has more subfolders below this row.
-        let continues: [Bool] = (0..<row.depth).map { level in
-            for later in rows.dropFirst(index + 1) {
-                if later.depth == level + 1 { return true }
-                if later.depth <= level { return false }
-            }
-            return false
-        }
-        let reach: CGFloat = row.hasChildren ? 8 : 18
+    private func indentGuides(depth: Int, goesOn: [Bool], hasChildren: Bool) -> some View {
+        let reach: CGFloat = hasChildren ? 8 : 18
         return Canvas { context, size in
             let mid = size.height / 2
             var path = Path()
-            for level in 0..<row.depth {
+            for level in 0..<depth {
                 let x = CGFloat(level) * 14 + 0.5
-                if level == row.depth - 1 {
+                let below = level < goesOn.count && goesOn[level]
+                if level == depth - 1 {
                     path.move(to: CGPoint(x: x, y: 0))
-                    path.addLine(to: CGPoint(x: x, y: continues[level] ? size.height : mid))
+                    path.addLine(to: CGPoint(x: x, y: below ? size.height : mid))
                     path.move(to: CGPoint(x: x, y: mid))
                     path.addLine(to: CGPoint(x: x + reach, y: mid))
-                } else if continues[level] {
+                } else if below {
                     path.move(to: CGPoint(x: x, y: 0))
                     path.addLine(to: CGPoint(x: x, y: size.height))
                 }
             }
             context.stroke(path, with: .color(.secondary.opacity(0.35)), lineWidth: 1)
         }
-        .frame(width: CGFloat(row.depth) * 14 + 20)
+        .frame(width: CGFloat(depth) * 14 + 20)
         .padding(.vertical, -6)
         .allowsHitTesting(false)
     }

@@ -30,4 +30,19 @@ extension FolderScanner {
             return [row] + rows(children, expanded: expanded, depth: depth + 1)
         }
     }
+
+    /// For each row, whether the tree line of each folder it is in goes on below it, outermost first:
+    /// the last entry is the row's own parent (`true` draws ├─, `false` └─). One pass from the bottom.
+    static func guides(for rows: [FolderRow]) -> [[Bool]] {
+        var goesOn: [Bool] = []
+        var result = [[Bool]](repeating: [], count: rows.count)
+        for (index, row) in rows.enumerated().reversed() {
+            if goesOn.count < row.depth { goesOn += Array(repeating: false, count: row.depth - goesOn.count) }
+            result[index] = Array(goesOn.prefix(row.depth))
+            // This row ends every deeper line, and continues its parent's.
+            for level in row.depth..<goesOn.count { goesOn[level] = false }
+            if row.depth > 0 { goesOn[row.depth - 1] = true }
+        }
+        return result
+    }
 }

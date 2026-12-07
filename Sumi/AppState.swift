@@ -167,6 +167,8 @@ final class AppState {
     /// The Markdown files directly in the selected folder; nil while they are read.
     private(set) var folderListing: FolderListing?
     @ObservationIgnored private var listingGeneration = 0
+    /// The last listing read of each folder, shown at once when it is selected again while it is read anew.
+    @ObservationIgnored private var listingCache: [String: FolderListing] = [:]
 
     /// The state of what the editor shows: the open file's, or this one.
     var editing: AppState { file?.app ?? self }
@@ -681,8 +683,9 @@ final class AppState {
         let generation = listingGeneration
         Task {
             let listing = await Task.detached(priority: .userInitiated) { FolderScanner.listing(of: path) }.value
+            listingCache[path] = listing
             guard generation == listingGeneration, sidebar?.folderPath == path else { return }
-            folderListing = listing
+            if listing != folderListing { folderListing = listing }
             // The shown file was deleted or moved meanwhile: close it without saving, which would bring it back.
             if let shown = file, PathResolver.canonicalPath(shown.path) == nil {
                 shown.store.forgetFile()
@@ -705,7 +708,7 @@ final class AppState {
         } else {
             closeFile()
         }
-        folderListing = nil
+        folderListing = new.flatMap { listingCache[$0] }
         reloadFolder()
     }
 
