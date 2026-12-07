@@ -8,6 +8,8 @@ struct FolderView: View {
     var onClosed: (() -> Void)?
     @State private var scan = FolderScan()
     @State private var loaded = false
+    /// Bumped per scan; only the newest scan's result is used, as an older one can finish last.
+    @State private var scanGeneration = 0
     @State private var selection: URL?
     /// The file in the editor; stays put when a folder row is selected.
     @State private var file: URL?
@@ -36,7 +38,7 @@ struct FolderView: View {
                 FileNoteView(url: file, showsTitle: false, onSaver: { saveShown = $0 }).id(file)
             } else if scan.failed {
                 ContentUnavailableView("This folder could not be opened", systemImage: "folder.badge.questionmark",
-                                       description: Text("Check that Sumi is allowed to read it."))
+                                       description: Text("It may have been moved or deleted, or Sumi may not be allowed to read it."))
             } else {
                 ContentUnavailableView("Choose a File", systemImage: "doc.text",
                                        description: Text("Markdown files in this folder are listed on the left."))
@@ -74,7 +76,10 @@ struct FolderView: View {
     /// Reads the folder again (off the main thread). The first time, README.md is opened if there is one.
     private func reload() async {
         let root = target.url
+        scanGeneration += 1
+        let generation = scanGeneration
         let fresh = await Task.detached(priority: .userInitiated) { FolderScanner.scan(root) }.value
+        guard generation == scanGeneration else { return }
         scan = fresh
         if let file, !fresh.files.contains(file) {
             self.file = nil

@@ -19,6 +19,8 @@ final class LibraryStore {
     /// Set when this store edits a single Markdown file in place instead of a library.
     @ObservationIgnored private(set) var fileURL: URL?
     @ObservationIgnored private var fileUsesCRLF = false
+    /// Removes what `init?(file:)` set up when this store goes away.
+    @ObservationIgnored private var fileSession: FileSession?
     static let fileNoteID = "file"
     @ObservationIgnored private var dirtyNotes = Set<String>()
     @ObservationIgnored private var removedNotes = Set<String>()
@@ -110,12 +112,14 @@ final class LibraryStore {
         notes[note.id] = note
         stamps[note.id] = Self.mtime(url)
         let center = NotificationCenter.default
-        center.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+        let session = FileSession(root: root)
+        session.observers.append(center.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.flush() }
-        }
-        center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+        })
+        session.observers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reloadFile() }
-        }
+        })
+        fileSession = session
     }
 
     /// Picks up a change made to the file by another app, unless there are unsaved edits here.
@@ -1298,4 +1302,19 @@ final class LibraryStore {
     > [!NOTE]
     > このノートは自由に書き換えて構いません。元に戻したくなったら変更履歴から戻せます。
     """#
+}
+
+/// What a file store leaves behind: its notification observers and its scratch folder.
+/// Cleaned up in this object's deinit, which runs when the store goes away; a main-actor
+/// class's own deinit is nonisolated and may not touch the store's properties.
+private final class FileSession {
+    let root: URL
+    var observers: [NSObjectProtocol] = []
+
+    init(root: URL) { self.root = root }
+
+    deinit {
+        observers.forEach(NotificationCenter.default.removeObserver)
+        try? FileManager.default.removeItem(at: root)
+    }
 }

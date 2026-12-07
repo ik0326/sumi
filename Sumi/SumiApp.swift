@@ -248,7 +248,7 @@ struct AppCommands: Commands {
             Menu("Open Recent") {
                 let entries = RecentItems.shared.entries
                 ForEach(entries) { entry in
-                    Button(entry.name) { RecentItems.shared.open(entry) }
+                    Button(RecentItems.title(of: entry, among: entries)) { RecentItems.shared.open(entry) }
                 }
                 if !entries.isEmpty { Divider() }
                 Button("Clear Menu") { RecentItems.shared.clear() }
