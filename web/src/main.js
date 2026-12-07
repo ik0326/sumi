@@ -937,6 +937,12 @@ function attachVim() {
 Vim.defineEx('write', 'w', () => { flushChange(); post({ type: 'save' }) })
 Vim.defineEx('next', 'n', () => runCommand('core:open-next-note'))
 Vim.defineEx('prev', 'prev', () => runCommand('core:open-prev-note'))
+Vim.defineEx('Next', 'N', () => runCommand('core:open-prev-note'))
+// :e path opens a Markdown file or a folder (relative to the shown file's folder); :e alone reads the file again.
+Vim.defineEx('edit', 'e', (_cm, params) => {
+  flushChange()
+  post({ type: 'edit', path: (params.argString || '').trim() })
+})
 Vim.defineEx('preview', 'p', () => runCommand('view:toggle-preview'))
 Vim.defineEx('side', 'side', () => runCommand('view:toggle-side-by-side'))
 Vim.defineEx('cmd', 'cmd', (_cm, params) => {
@@ -1279,7 +1285,18 @@ function pluginAPI(name) {
   }
 }
 
+// A line at the bottom of the editor, like Vim's message line (errors in red). Plain text only.
+function vimMessage(text, error) {
+  const cm = getCM(view)
+  if (!cm || !cm.openNotification) return
+  const line = document.createElement('span')
+  line.textContent = text
+  if (error) line.className = 'sumi-vim-error'
+  cm.openNotification(line, { bottom: true, duration: 4000 })
+}
+
 window.sumi = {
+  vimMessage(p) { vimMessage(String(p && p.text || ''), !!(p && p.error)) },
   setNote(p) {
     flushChange()
     if (current) {

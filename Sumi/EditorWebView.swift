@@ -218,6 +218,8 @@ struct EditorWebView: NSViewRepresentable {
                 }
             case "save":
                 store.flush()
+            case "edit":
+                VimEdit.run(msg["path"] as? String ?? "", in: app)
             case "vimMode":
                 if wantOptions?.imeSwitch == true, (msg["mode"] as? String) == "normal" {
                     InputSource.selectASCII()

@@ -12,6 +12,8 @@ final class FileOpener {
         let folder: String
         /// The file to edit (canonical path), when a file was opened.
         let file: String?
+        /// Vim's `:e`: the opened file's editor takes the keyboard.
+        var focusEditor = false
     }
 
     private var pending: [Request] = []
@@ -27,7 +29,7 @@ final class FileOpener {
 
     /// Accepts file URLs and `sumi://open` URLs.
     /// Paths are canonicalized like the `sumi` command does, so a folder is always listed once.
-    func open(_ urls: [URL]) {
+    func open(_ urls: [URL], focusEditor: Bool = false) {
         for url in urls {
             let raw: String
             if url.isFileURL {
@@ -37,7 +39,8 @@ final class FileOpener {
             } else {
                 continue
             }
-            guard let path = PathResolver.canonicalPath(raw), let request = Self.request(for: path) else { continue }
+            guard let path = PathResolver.canonicalPath(raw), var request = Self.request(for: path) else { continue }
+            request.focusEditor = focusEditor
             if let handler { handler(request) } else { pending.append(request) }
         }
     }
