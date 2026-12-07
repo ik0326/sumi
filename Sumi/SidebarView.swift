@@ -208,8 +208,12 @@ struct SidebarView: View {
             switch press.characters {
             case "j": move(1); return .handled
             case "k": move(-1); return .handled
-            case "l": app.focusList(); return .handled
+            case "l":
+                if let path = app.sidebar?.folderPath, openFolder(path) { return .handled }
+                app.focusList()
+                return .handled
             case "h":
+                if let path = app.sidebar?.folderPath { return closeFolder(path) ? .handled : .ignored }
                 guard app.workspace != nil else { return .ignored }
                 app.exitWorkspace()
                 return .handled
@@ -318,6 +322,30 @@ struct SidebarView: View {
                 Button("Remove from Sidebar") { removeFolder(row.path) }
             }
         }
+    }
+
+    /// `l` on a folder, as in a file tree: opens it when it is closed and has subfolders.
+    /// Returns false when there is nothing to open, so `l` moves on to the list.
+    private func openFolder(_ path: String) -> Bool {
+        guard !folders.expanded.contains(path),
+              folders.rows.contains(where: { $0.path == path && $0.hasChildren }) else { return false }
+        setExpanded(path, true)
+        return true
+    }
+
+    /// `h` on a folder: closes it when it is open, otherwise selects the folder it is in.
+    /// Returns false on a closed top-level folder.
+    private func closeFolder(_ path: String) -> Bool {
+        let rows = folders.rows
+        guard let index = rows.firstIndex(where: { $0.path == path }) else { return false }
+        let row = rows[index]
+        if row.hasChildren, folders.expanded.contains(path) {
+            setExpanded(path, false)
+            return true
+        }
+        guard let parent = rows[..<index].last(where: { $0.depth == row.depth - 1 }) else { return false }
+        app.sidebar = .folder(parent.path)
+        return true
     }
 
     private func setExpanded(_ path: String, _ open: Bool) {
