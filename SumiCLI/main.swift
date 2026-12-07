@@ -93,7 +93,9 @@ func spin(timeout: TimeInterval? = nil, until done: () -> Bool) -> Bool {
 /// Returns the app process that took the request.
 func send(_ urls: [URL], to app: URL) -> NSRunningApplication? {
     let configuration = NSWorkspace.OpenConfiguration()
-    configuration.activates = true
+    // Activating through Launch Services brings every Sumi window forward. With paths, the app
+    // activates itself once the window is open, so only that window comes to the front.
+    configuration.activates = urls.isEmpty
     // Development: a launched app uses the same scratch library as this shell (see LibraryStore.localRoot).
     let environment = ProcessInfo.processInfo.environment
     configuration.environment = ["SUMI_LOCAL_ROOT", "SUMI_CLOUD_ROOT"].reduce(into: [:]) { $0[$1] = environment[$1] }

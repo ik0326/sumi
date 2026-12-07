@@ -108,6 +108,9 @@ struct ContentView: View {
             app.openQuickNoteWindow = { id in openWindow(id: "quick", value: id) }
             FileOpener.shared.handler = { request in
                 openWindow(id: request.isFolder ? "folder" : "file", value: request.target)
+                // Bring only the opened window forward: activating the app shows its key window,
+                // which is the one just opened (the sumi command does not activate Sumi itself).
+                DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true) }
             }
             registerHotkey()
             applyTheme()
