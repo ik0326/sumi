@@ -10,7 +10,16 @@ enum PathTarget: Equatable {
 }
 
 enum PathResolver {
+    /// The one spelling of an existing path that the app and `sumi` compare: every link resolved,
+    /// `/private` kept (as Finder and the Open panel give it), no trailing slash. nil when it does not exist.
+    static func canonicalPath(_ path: String) -> String? {
+        guard let buffer = realpath(path, nil) else { return nil }
+        defer { free(buffer) }
+        return String(cString: buffer)
+    }
+
     /// Resolves a command-line argument against the working folder.
+    /// `..` is applied to the text first (like `cd`), then links are resolved with realpath.
     static func resolve(_ argument: String, cwd: String, home: String = NSHomeDirectory()) -> PathTarget {
         var path = argument
         if path == "~" {
@@ -18,20 +27,30 @@ enum PathResolver {
         } else if path.hasPrefix("~/") {
             path = home + path.dropFirst(1)
         }
+        // `a.md/` names a folder; for a file the shell says "Not a directory".
+        let namesFolder = path.hasSuffix("/") || path.hasSuffix("/.")
         let base = path.hasPrefix("/") ? URL(fileURLWithPath: path)
             : URL(fileURLWithPath: cwd, isDirectory: true).appendingPathComponent(path)
-        let url = base.standardizedFileURL.resolvingSymlinksInPath()
+        let typed = base.standardizedFileURL.path
         let fm = FileManager.default
         var isFolder: ObjCBool = false
-        if fm.fileExists(atPath: url.path, isDirectory: &isFolder) {
-            return isFolder.boolValue ? .folder(url) : .file(url)
+
+        var info = stat()
+        if lstat(typed, &info) == 0 {
+            // Exists, at least as a link. A dangling link is missing, never created over.
+            guard let real = canonicalPath(typed), fm.fileExists(atPath: real, isDirectory: &isFolder) else {
+                return .missing(argument)
+            }
+            if isFolder.boolValue { return .folder(URL(fileURLWithPath: real, isDirectory: true)) }
+            return namesFolder ? .missing(argument) : .file(URL(fileURLWithPath: real, isDirectory: false))
         }
-        var parentIsFolder: ObjCBool = false
-        if CLIProtocol.creatableExtensions.contains(url.pathExtension.lowercased()),
-           fm.fileExists(atPath: url.deletingLastPathComponent().path, isDirectory: &parentIsFolder),
-           parentIsFolder.boolValue {
-            return .create(url)
+
+        let name = (typed as NSString).lastPathComponent
+        guard !namesFolder, CLIProtocol.creatableExtensions.contains((name as NSString).pathExtension.lowercased()),
+              let parent = canonicalPath((typed as NSString).deletingLastPathComponent),
+              fm.fileExists(atPath: parent, isDirectory: &isFolder), isFolder.boolValue else {
+            return .missing(argument)
         }
-        return .missing(argument)
+        return .create(URL(fileURLWithPath: (parent as NSString).appendingPathComponent(name), isDirectory: false))
     }
 }

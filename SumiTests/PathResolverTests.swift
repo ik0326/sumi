@@ -13,52 +13,91 @@ final class PathResolverTests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
     }
 
-    /// The temporary folder is reached through /var → /private/var; compare paths with links resolved.
-    private func canon(_ url: URL) -> String { url.resolvingSymlinksInPath().path }
+    /// The canonical form of an existing path (realpath: links resolved, /private kept).
+    private func real(_ path: String) -> String { PathResolver.canonicalPath(path) ?? "<no realpath: \(path)>" }
+    private func real(_ url: URL) -> String { real(url.path) }
     private var cwd: String { dir.path }
+
+    func testCanonicalPathKeepsPrivate() {
+        XCTAssertEqual(PathResolver.canonicalPath("/tmp"), "/private/tmp")
+        XCTAssertEqual(PathResolver.canonicalPath("/tmp/"), "/private/tmp")
+        XCTAssertNil(PathResolver.canonicalPath("/no/such/path"))
+    }
 
     func testDotIsTheWorkingFolder() {
         guard case .folder(let url) = PathResolver.resolve(".", cwd: cwd) else { return XCTFail("not a folder") }
-        XCTAssertEqual(canon(url), canon(dir))
+        XCTAssertEqual(url.path, real(dir))
     }
 
     func testRelativeFileAndTrailingSlash() {
         guard case .file(let file) = PathResolver.resolve("a.md", cwd: cwd) else { return XCTFail("not a file") }
-        XCTAssertEqual(canon(file), canon(dir.appendingPathComponent("a.md")))
+        XCTAssertEqual(file.path, real(dir.appendingPathComponent("a.md")))
+        XCTAssertFalse(file.hasDirectoryPath)
         guard case .folder(let folder) = PathResolver.resolve("docs/", cwd: cwd) else { return XCTFail("not a folder") }
-        XCTAssertEqual(canon(folder), canon(dir.appendingPathComponent("docs")))
+        XCTAssertEqual(folder.path, real(dir.appendingPathComponent("docs")))
     }
 
     func testDotDot() {
         guard case .file(let file) = PathResolver.resolve("docs/../a.md", cwd: cwd) else { return XCTFail("not a file") }
-        XCTAssertEqual(canon(file), canon(dir.appendingPathComponent("a.md")))
+        XCTAssertEqual(file.path, real(dir.appendingPathComponent("a.md")))
     }
 
     func testTilde() {
         guard case .folder(let folder) = PathResolver.resolve("~", cwd: "/", home: cwd) else { return XCTFail("not a folder") }
-        XCTAssertEqual(canon(folder), canon(dir))
+        XCTAssertEqual(folder.path, real(dir))
         guard case .file(let file) = PathResolver.resolve("~/a.md", cwd: "/", home: cwd) else { return XCTFail("not a file") }
-        XCTAssertEqual(canon(file), canon(dir.appendingPathComponent("a.md")))
+        XCTAssertEqual(file.path, real(dir.appendingPathComponent("a.md")))
     }
 
     func testAbsolutePath() {
         guard case .file(let file) = PathResolver.resolve(dir.appendingPathComponent("a.md").path, cwd: "/") else {
             return XCTFail("not a file")
         }
-        XCTAssertEqual(canon(file), canon(dir.appendingPathComponent("a.md")))
+        XCTAssertEqual(file.path, real(dir.appendingPathComponent("a.md")))
+    }
+
+    func testPrivateAndPublicSpellingsGiveOneString() throws {
+        let canonical = real(dir.appendingPathComponent("a.md"))
+        XCTAssertTrue(canonical.hasPrefix("/private/"), canonical)
+        let short = String(canonical.dropFirst("/private".count))
+        guard case .file(let viaPrivate) = PathResolver.resolve(canonical, cwd: "/"),
+              case .file(let viaShort) = PathResolver.resolve(short, cwd: "/") else { return XCTFail("not files") }
+        XCTAssertEqual(viaPrivate.path, canonical)
+        XCTAssertEqual(viaShort.path, canonical)
     }
 
     func testSymlinkIsFollowed() throws {
         try FileManager.default.createSymbolicLink(at: dir.appendingPathComponent("link.md"),
                                                    withDestinationURL: dir.appendingPathComponent("a.md"))
         guard case .file(let file) = PathResolver.resolve("link.md", cwd: cwd) else { return XCTFail("not a file") }
-        XCTAssertEqual(file.lastPathComponent, "a.md")
+        XCTAssertEqual(file.path, real(dir.appendingPathComponent("a.md")))
     }
 
     func testNewMarkdownFileInExistingFolder() {
         guard case .create(let url) = PathResolver.resolve("docs/New.MD", cwd: cwd) else { return XCTFail("not create") }
-        XCTAssertEqual(url.lastPathComponent, "New.MD")
-        XCTAssertEqual(canon(url.deletingLastPathComponent()), canon(dir.appendingPathComponent("docs")))
+        XCTAssertEqual(url.path, real(dir.appendingPathComponent("docs")) + "/New.MD")
+        XCTAssertFalse(url.hasDirectoryPath)
+    }
+
+    func testNewFileUnderLinkedFolderKeepsItsPathOnceCreated() throws {
+        try FileManager.default.createSymbolicLink(at: dir.appendingPathComponent("linked"),
+                                                   withDestinationURL: dir.appendingPathComponent("docs"))
+        guard case .create(let before) = PathResolver.resolve("linked/new.md", cwd: cwd) else { return XCTFail("not create") }
+        try Data().write(to: before)
+        guard case .file(let after) = PathResolver.resolve("linked/new.md", cwd: cwd) else { return XCTFail("not a file") }
+        XCTAssertEqual(before.path, after.path)
+        XCTAssertEqual(after.path, real(dir.appendingPathComponent("docs")) + "/new.md")
+    }
+
+    func testDanglingLinkIsMissing() throws {
+        try FileManager.default.createSymbolicLink(at: dir.appendingPathComponent("gone.md"),
+                                                   withDestinationURL: dir.appendingPathComponent("nowhere.md"))
+        XCTAssertEqual(PathResolver.resolve("gone.md", cwd: cwd), .missing("gone.md"))
+    }
+
+    func testTrailingSlashOnAFileIsMissing() {
+        XCTAssertEqual(PathResolver.resolve("a.md/", cwd: cwd), .missing("a.md/"))
+        XCTAssertEqual(PathResolver.resolve("new.md/", cwd: cwd), .missing("new.md/"))
     }
 
     func testMissingPaths() {
