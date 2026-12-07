@@ -78,9 +78,15 @@ struct ContentView: View {
         } detail: {
             HStack(spacing: 0) {
                 if !app.distractionFree {
-                    NoteListView()
-                        .frame(width: listWidth)
-                        .modifier(ThemedPane(part: .list))
+                    Group {
+                        if app.sidebar?.folderPath != nil {
+                            FileListView()
+                        } else {
+                            NoteListView()
+                        }
+                    }
+                    .frame(width: listWidth)
+                    .modifier(ThemedPane(part: .list))
                     Divider()
                         .overlay {
                             Color.clear
@@ -95,14 +101,21 @@ struct ContentView: View {
                                 }.onEnded { _ in dragStart = nil })
                         }
                 }
-                EditorPane()
+                editor
                     .frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
                     .modifier(ThemedPane(part: .editor))
             }
         }
         .modifier(NoteWindowChrome(app: app))
+        // Closing the window takes its editor away: what was typed in the last 200 ms is saved first.
+        .background(WindowCloseObserver { _ = app.saveEditor() })
         .onChange(of: app.selectedNoteID) { old, new in
             app.recordHistory(from: old, to: new)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            // Files may have been added, changed or removed meanwhile.
+            app.reloadFolder()
+            OpenedFolders.shared.rescanAll()
         }
         .onAppear {
             app.openQuickNoteWindow = { id in openWindow(id: "quick", value: id) }
@@ -120,6 +133,27 @@ struct ContentView: View {
         .onChange(of: appTheme) { applyTheme() }
         .onChange(of: quickNoteHotkey) { registerHotkey() }
         .onChange(of: quickNoteKey) { registerHotkey() }
+    }
+
+    /// A file of a folder when one is shown, otherwise the selected note.
+    @ViewBuilder
+    private var editor: some View {
+        if let file = app.file {
+            EditorPane()
+                .environment(file.store)
+                .environment(file.app)
+                // One editor per opened file: a file opened again gets a new state, and its editor must be new too.
+                .id(ObjectIdentifier(file))
+                .sheet(item: Binding(get: { file.app.ai }, set: { file.app.ai = $0 })) { request in
+                    AIPanelView(request: request)
+                        .environment(file.store)
+                        .environment(file.app)
+                }
+        } else if app.sidebar?.folderPath != nil {
+            FilePlaceholder()
+        } else {
+            EditorPane()
+        }
     }
 
     private func applyTheme() {

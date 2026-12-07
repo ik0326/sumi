@@ -58,12 +58,10 @@ struct EditorPane: View {
         }
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
-              if store.fileURL == nil {
                 Button { app.run("core:navigate-back") } label: { Image(systemName: "chevron.left") }
                     .help("Back (⌘←)")
                 Button { app.run("core:navigate-forward") } label: { Image(systemName: "chevron.right") }
                     .help("Forward (⌘→)")
-              }
             }
             ToolbarItemGroup {
                 Picker("View", selection: $app.viewMode) {
@@ -72,16 +70,16 @@ struct EditorPane: View {
                     Image(systemName: "eye").tag(ViewMode.preview).help("Preview (⌘E)")
                 }
                 .pickerStyle(.segmented)
+                // A file's state hands both to the main window's state, so the icons show that state.
                 Button { app.run("window:toggle-always-on-top") } label: {
-                    Image(systemName: app.alwaysOnTop ? "pin.fill" : "pin")
+                    Image(systemName: (app.host ?? app).alwaysOnTop ? "pin.fill" : "pin")
                 }
                 .help("Float on Top (⌃⌘T)")
-                if store.fileURL == nil {
-                    Button { app.run("view:toggle-distraction-free") } label: {
-                        Image(systemName: app.distractionFree ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                    }
-                    .help("Distraction Free (⌘⇧D)")
+                Button { app.run("view:toggle-distraction-free") } label: {
+                    Image(systemName: (app.host ?? app).distractionFree
+                          ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                 }
+                .help("Distraction Free (⌘⇧D)")
                 if let note, store.fileURL == nil {
                     Menu {
                         NoteActions(note: note)

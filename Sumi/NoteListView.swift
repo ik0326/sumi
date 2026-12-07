@@ -211,16 +211,8 @@ struct NoteListView: View {
                 }
             }
         }
-        .onAppear { ensureSelection(notes) }
-        .onChange(of: app.sidebar) {
-            // Come back to the note last viewed in this list.
-            let notes = self.notes
-            if let sidebar = app.sidebar, let last = app.lastViewed[sidebar], notes.contains(where: { $0.id == last }) {
-                app.select(last)
-            } else {
-                ensureSelection(notes)
-            }
-        }
+        .onAppear { restoreSelection() }
+        .onChange(of: app.sidebar) { restoreSelection() }
         .onChange(of: app.tagFilter) { ensureSelection(self.notes) }
         .onChange(of: app.workspace) { ensureSelection(self.notes) }
         .onChange(of: app.searchFocusRequest) { focus = .search }
@@ -228,6 +220,16 @@ struct NoteListView: View {
             NSApp.keyWindow?.makeFirstResponder(nil)
             if app.selectedNoteID == nil { app.selectedNoteID = notes.first?.id }
             focus = .list
+        }
+    }
+
+    /// Comes back to the note last viewed in this list, or keeps a note selected.
+    private func restoreSelection() {
+        let notes = self.notes
+        if let sidebar = app.sidebar, let last = app.lastViewed[sidebar], notes.contains(where: { $0.id == last }) {
+            app.select(last)
+        } else {
+            ensureSelection(notes)
         }
     }
 
@@ -272,14 +274,7 @@ struct NoteRow: View {
         return (done, total)
     }
 
-    private var snippet: String {
-        let head = note.body.prefix(240)
-        return head
-            .split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "#>*-`| \t")) }
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
-    }
+    private var snippet: String { MarkdownSnippet.make(note.body) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {

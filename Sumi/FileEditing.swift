@@ -176,11 +176,13 @@ struct WindowCloseObserver: NSViewRepresentable {
         private var observer: NSObjectProtocol?
         private var fired = false
 
-        /// The view is not in a window when it is made; it is attached later.
+        /// The view is not in a window when it is made; it is attached later, and again when the
+        /// window is opened again after a close.
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             stopObserving()
-            guard let window, !fired else { return }
+            guard let window else { return }
+            fired = false
             observer = NotificationCenter.default.addObserver(
                 forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.windowWillClose() }
