@@ -73,39 +73,48 @@ sumi --version | -v
   -w, --wait         開いたウインドウがすべて閉じるまで終了しない
 ```
 
+短いオプションはまとめて書ける（`-nw`）。知らない文字が1つでもあればエラー。
+
 ### パスの扱い
 
-- `.`、相対パス、`~` を、端末の作業フォルダを基準に絶対パスにする。シンボリックリンクは解決する
+- `.`、相対パス、`~` を、端末の作業フォルダを基準に絶対パスにする。`..` は文字の上で処理する（`cd` と同じ）
+- そのあと `realpath` でシンボリックリンクをすべて解決する。`/private` は残し（Finder や `⌘O` と同じ `/private/tmp/…`）、末尾の `/` は取る。App 側も同じ `PathResolver.canonicalPath` で揃える。App はパスを文字列で比べる（同じウインドウかどうか、最近使った項目の重複）ので、1つのファイルの書き方は必ず1つにする
+- 存在しないファイルは、親フォルダを `realpath` で解決してからファイル名を付ける。作る前と作ったあとで同じ文字列になる
 - フォルダ → フォルダ用ウインドウ
 - 既存のファイル → ファイル用ウインドウ（拡張子は問わない。UTF-8 でなければ既存の「開けません」画面が出る）
-- 存在しないパスで、拡張子が `.md` / `.markdown` / `.mdown` / `.txt`、かつ親フォルダがある → CLI が空のファイルを作ってから開く
+- 存在しないパスで、拡張子が `.md` / `.markdown` / `.mdown` / `.txt`、かつ親フォルダがある → CLI が空のファイルを作ってから開く。作るときは `open(O_CREAT | O_EXCL)` を使い、その間にファイルができていたら既存のファイルとして開く。作れなければ `sumi: cannot create <パス>: <理由>` を出し、終了コード 1。ほかの引数は処理を続ける
+- リンク先がないシンボリックリンク、末尾に `/` を付けたファイル（`a.md/`）は、存在しないパスとして扱う。リンクの先にファイルを作ることはしない
 - それ以外の存在しないパス → `sumi: no such file or directory: <パス>` を出し、終了コード 1。ほかの引数は処理を続ける
 
 ### App を開く方法
 
-パスごとに `sumi://open?path=<絶対パス>[&new=1][&wait=<トークン>]` を組み立てる。これを `NSWorkspace.open(_:withApplicationAt:configuration:)` で、組み込み元の Sumi.app に渡す（`Contents/Helpers` から2階層上がった場所）。PATH 上の別の Sumi や、Launch Services が選んだ別のコピーには送らない。App が起動していなければ起動する。
+パスごとに `sumi://open?path=<絶対パス>&instance=<…>[&wait=<トークン>]` を組み立てる。`instance` は通常 `main`、`-n` や `-w` のときは新しい UUID。これを `NSWorkspace.open(_:withApplicationAt:configuration:)` で、組み込み元の Sumi.app に渡す（`Contents/Helpers` から2階層上がった場所。環境変数 `SUMI_APP` があればそれ）。App が起動していなければ起動する。
+
+ただし `NSWorkspace` は、同じバンドル ID の別のコピーが起動中だと、指定した App ではなくそちらに URL を渡す。そこで送る前に `NSRunningApplication.runningApplications(withBundleIdentifier:)` を調べ、組み込み元と違う場所の Sumi が起動していれば、ファイルを作る前にエラーで終える（下の「エラーの扱い」）。パスは `realpath` で揃えてから比べる。
+
+`NSWorkspace` の完了が 30 秒たっても届かなければ、`sumi: Sumi did not respond` を出し、終了コード 1。
 
 App 側では `application(_:open:)` が `sumi://` の URL を受け取り、`FileOpener` に渡す。`path` が絶対パスでないとき、存在しないときは何もしない。
 
 ### -w（待つ）
 
 - `-w` のときは常に新しいウインドウで開く（既にあるウインドウを前面に出すだけでは、どのウインドウを待てばよいかが決まらないため）
-- CLI は開くたびにランダムなトークンを付け、そのトークンのウインドウが閉じたことを知らせる分散通知 `local.sumi.Sumi.windowClosed`（userInfo: `token`）を待つ
-- App がそのウインドウを閉じたとき、または App が終了したとき（`NSWorkspace.didTerminateApplicationNotification`）に待つのをやめる
+- CLI は開くたびにランダムなトークンを付け、そのトークンのウインドウが閉じたことを知らせる分散通知 `local.sumi.Sumi.windowClosed`（`object` にトークン）を待つ
+- App がそのウインドウを閉じたとき、またはウインドウを開いた App のプロセスが終了したときに待つのをやめる。プロセスは `NSWorkspace` の完了が返す `NSRunningApplication` で、その `isTerminated` を定期的に確かめる。同じバンドル ID の別のプロセスは見ない
 - 用途: `git config --global core.editor "sumi -w"`
 
 ### -n（新しいウインドウ）
 
-ウインドウに渡す値を `{ url, instance }` にする。通常は `instance` を固定値にし、同じパスなら既にあるウインドウを前面に出す。`-n` のときは新しい UUID にして、別のウインドウを開く。
+ウインドウに渡す値を `WindowTarget { path, instance, waitToken }` にする。値が同じなら同じウインドウ。通常は `instance` を `main` にし、同じパスなら既にあるウインドウを前面に出す。`-n` のときは新しい UUID にして、別のウインドウを開く。
 
 ### config
 
 | CLI での名前 | UserDefaults のキー | 型 | 値 |
 | --- | --- | --- | --- |
 | `language` | `appLanguage` | 選択肢 | `system` `en` `ja`（次の起動から反映。CLI がその旨を表示する） |
-| `appearance` | `appTheme` | 選択肢 | `system` `light` `dark` |
+| `appearance` | `appTheme` | 選択肢 | `system` `light` `dark`（選択肢はすべて小文字。入力は大文字小文字を問わない） |
 | `theme` | `editorTheme` | 選択肢 | `themes.json` の id（`default` `solarized` `nord` …） |
-| `font-size` | `fontSize` | 数値 | 10〜28 |
+| `font-size` | `fontSize` | 数値 | 10〜28 の整数（設定画面のつまみが 1 刻みのため。`13.5` はエラー） |
 | `line-numbers` | `lineNumbers` | 真偽 | `on` / `off`（`true` / `false` も可） |
 | `line-wrap` | `lineWrap` | 真偽 | |
 | `readable-width` | `readableWidth` | 真偽 | |
@@ -118,15 +127,21 @@ App 側では `application(_:open:)` が `sumi://` の URL を受け取り、`Fi
 | `ai-completion` | `aiInlineCompletion` | 真偽 | |
 
 - テーマの id は App と CLI のどちらでも同じ一覧を使えるよう `SettingsSchema` に書く。`themes.json` と一致していることはテストで確かめる
-- 書き込みは `CFPreferencesSetAppValue` と `CFPreferencesAppSynchronize` で、ドメイン `local.sumi.Sumi` に行う。そのあと分散通知 `local.sumi.Sumi.settingsChanged`（userInfo: `key`）を送る
+- 書き込みは `CFPreferencesSetAppValue` と `CFPreferencesAppSynchronize` で、ドメイン `local.sumi.Sumi` に行う。そのあと分散通知 `local.sumi.Sumi.settingsChanged`（`object` にキー）を送る。`CFPreferencesAppSynchronize` が失敗したら `sumi: could not save the setting` を出し、終了コード 1
 - 起動中の App はこの通知を受けたら `CFPreferencesCopyAppValue` で値を読み直し、`UserDefaults.standard.set` で入れ直す。これで `@AppStorage` を使う画面にすぐ反映される
 - 知らない名前、範囲外や型の違う値 → 選べる値を添えてエラーを出し、終了コード 2
+- 読むときに、保存されている値が範囲外・型違い（真偽で 0 と 1 以外の数など）なら、既定値を表示する。ほかのツールが書いた値でも落ちない
+- 一覧では名前・値・選べる値の列を揃える
 
 ## フォルダ用ウインドウ
 
 `WindowGroup("Folder", id: "folder", for: WindowTarget.self)`、ウインドウの題名はフォルダ名。
 
 - **左側（ファイルの木）**: `.md` / `.markdown` / `.mdown` と、それらを含むフォルダだけを表示する。隠しファイル・隠しフォルダ（`.` で始まるもの）、`node_modules` は除外する。名前順（`localizedStandardCompare`）で、フォルダを先に並べる。読み込みは別のスレッドで行い、ファイルが 5,000 件に達したら打ち切って「表示しきれません」と出す
+  - パッケージ（`.app`、`.xcodeproj`、`.photoslibrary` など）の中は見ない。ホームフォルダ直下の `Library` も見ない（ほかの App のデータで、読むと時間がかかり、プライバシーの確認画面も出るため）
+  - 見る項目の数にも上限（50,000 件）を設ける。`sumi ~` でも短時間で終わる。上限に達したら同じく打ち切る
+  - 各フォルダでは、自分のファイルを先に一覧に入れてから中のフォルダを読む。打ち切られても、上のほうのファイル（一番上の `README.md` など）は残る。表示の順はフォルダが先のまま
+  - シンボリックリンクは、リンク自身の名前が Markdown の拡張子で、通常のファイルを指しているときだけ出す。フォルダへのリンクと、リンク先がないリンクは出さない
 - **右側（エディタ）**: 選んだファイルを `LibraryStore(file:)` で開き、既存の `FileNoteView` と同じ部品で表示する。選ぶファイルを替えるときは、前のファイルを `flush()` で保存してから切り替える。最初は `README.md` があればそれを開き、なければ何も選ばない
 - **中身の変化**: App が前面に戻ったとき（`didBecomeActive`）に木を読み直す。開いているファイルが消えていたら、選択を外す
 - **最近使った項目**: ウインドウで選んだファイルは記録しない。記録するのは開いたフォルダだけ
@@ -154,9 +169,12 @@ App 側では `application(_:open:)` が `sumi://` の URL を受け取り、`Fi
 
 | 状況 | 動作 |
 | --- | --- |
-| CLI が App の中にない（バイナリだけをコピーした） | `sumi: cannot find Sumi.app` を出し、終了コード 1 |
+| CLI が App の中にない（バイナリだけをコピーした） | `sumi: cannot find Sumi.app` と、次の行に「Sumi › Install 'sumi' Command in PATH でインストールするか、`Sumi.app/Contents/Helpers/sumi` へリンクを張る」旨の案内を出し、終了コード 1 |
+| 組み込み元とは別の Sumi が起動中 | `sumi: another copy of Sumi is running (<パス>). Quit it, or use the sumi command of that copy.` を出し、終了コード 1。App には何も送らず、ファイルも作らない |
+| App が 30 秒たっても応答しない | `sumi: Sumi did not respond` を出し、終了コード 1 |
 | App を起動できない | `NSWorkspace` のエラー文を出し、終了コード 1 |
 | `sumi config` で不正な名前や値 | 選べる値を表示し、終了コード 2 |
+| 設定を保存できない | `sumi: could not save the setting` を出し、終了コード 1 |
 | UTF-8 でないファイル | App の既存の「開けません」画面 |
 | フォルダを読めない（権限など） | フォルダ用ウインドウに「このフォルダを開けませんでした」を出す |
 
