@@ -91,7 +91,7 @@ Choose **Sumi › Install 'sumi' Command in PATH…** (also in Telescope's `>` c
 
 ```sh
 sumi .                    # open the current folder (its Markdown files on the left)
-sumi notes/todo.md        # open a file (created if it does not exist)
+sumi notes/todo.md        # open a Markdown file (created if it does not exist)
 sumi -n .                 # open in a new window
 sumi -w COMMIT_EDITMSG    # wait until the window is closed
 sumi config               # list the settings

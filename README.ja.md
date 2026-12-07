@@ -91,7 +91,7 @@ npm run notices    # THIRD_PARTY_NOTICES.md を作り直す
 
 ```sh
 sumi .                    # 今いるフォルダを開く（左に Markdown ファイルの一覧）
-sumi notes/todo.md        # ファイルを開く（なければ作る）
+sumi notes/todo.md        # Markdown ファイルを開く（なければ作る）
 sumi -n .                 # 新しいウインドウで開く
 sumi -w COMMIT_EDITMSG    # ウインドウを閉じるまで待つ
 sumi config               # 設定の一覧
