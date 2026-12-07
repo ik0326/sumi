@@ -246,6 +246,15 @@ struct AppCommands: Commands {
             item("Choose a Template…", "core:choose-template").keyboardShortcut("t")
             Divider()
             Button("Open File…") { FileOpener.shared.choose() }.keyboardShortcut("o")
+            Menu("Open Recent") {
+                let entries = RecentItems.shared.entries
+                ForEach(entries) { entry in
+                    Button(entry.name) { RecentItems.shared.open(entry) }
+                }
+                if !entries.isEmpty { Divider() }
+                Button("Clear Menu") { RecentItems.shared.clear() }
+                    .disabled(entries.isEmpty)
+            }
             Button("Import Markdown…") { app.importMarkdown() }
             Button("Export as Markdown…") { app.exportSelected() }
                 .keyboardShortcut("e", modifiers: [.command, .shift])

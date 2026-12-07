@@ -69,7 +69,14 @@ struct TelescopeView: View {
         var out: [Item]
         switch mode {
         case .all:
-            out = store.notes.values
+            // Recent files and folders only when something is typed, so ⌘K ↩ still opens the latest note.
+            out = q.isEmpty ? [] : RecentItems.shared.entries.map { entry in
+                Item(id: "recent:" + entry.path, icon: entry.isFolder ? "folder" : "doc",
+                     title: entry.name, detail: (entry.path as NSString).abbreviatingWithTildeInPath) {
+                    RecentItems.shared.open(entry)
+                }
+            }
+            out += store.notes.values
                 .filter { !$0.trashed }
                 .sorted { $0.updatedAt > $1.updatedAt }
                 .map { n in

@@ -39,6 +39,7 @@ final class FileOpener {
     private func open(_ target: WindowTarget) {
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: target.path, isDirectory: &isFolder) else { return }
+        RecentItems.shared.add(target.url, isFolder: isFolder.boolValue)
         let request = Request(target: target, isFolder: isFolder.boolValue)
         if let handler { handler(request) } else { pending.append(request) }
     }
