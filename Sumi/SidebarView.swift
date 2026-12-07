@@ -55,6 +55,8 @@ struct SidebarView: View {
         app.workspace.map { store.tags(in: $0) } ?? store.tags
     }
 
+    private var folders: OpenedFolders { OpenedFolders.shared }
+
     var body: some View {
         @Bindable var app = app
         List(selection: $app.sidebar) {
@@ -94,6 +96,20 @@ struct SidebarView: View {
                     Spacer()
                     headerButton("line.3.horizontal.decrease", "Search Notebooks…") { app.showTelescope(.notebooks) }
                     headerButton("plus", "New Notebook") { ask(.newBook(parent: app.workspace), initial: "") }
+                }
+            }
+
+            if app.workspace == nil, !folders.paths.isEmpty {
+                Section {
+                    ForEach(folders.rows, id: \.self) { row in
+                        folderRow(row)
+                    }
+                } header: {
+                    HStack {
+                        Text("Folders")
+                        Spacer()
+                        headerButton("plus", "Open…") { FileOpener.shared.choose() }
+                    }
                 }
             }
 
@@ -179,6 +195,15 @@ struct SidebarView: View {
                 app.focusList()
                 return .handled
             }
+            // → and ← open and close a folder's subfolders, like a disclosure triangle.
+            if let path = app.sidebar?.folderPath, press.key == .rightArrow || press.key == .leftArrow,
+               press.modifiers.isDisjoint(with: [.command, .option, .control, .shift]) {
+                let open = press.key == .rightArrow
+                guard folders.expanded.contains(path) != open,
+                      folders.rows.contains(where: { $0.path == path && $0.hasChildren }) else { return .ignored }
+                setExpanded(path, open)
+                return .handled
+            }
             guard press.modifiers.isEmpty else { return .ignored }
             switch press.characters {
             case "j": move(1); return .handled
@@ -235,6 +260,7 @@ struct SidebarView: View {
     private func move(_ delta: Int) {
         var items: [SidebarItem] = [.all]
         items += bookEntries.map { .book($0.book.id) }
+        if app.workspace == nil { items += folders.rows.map { .folder($0.path) } }
         items += NoteStatus.allCases.filter { $0 != .none }.map { .status($0) }
         items += tagEntries.map { .tag($0.id) }
         if app.workspace == nil { items.append(.trash) }
@@ -250,6 +276,64 @@ struct SidebarView: View {
         }
         .badge(store.count(item, showFinished: showFinished, workspace: app.workspace))
         .tag(item)
+    }
+
+    /// A folder of the Folders section. Like notebooks, a triangle opens and closes its subfolders.
+    private func folderRow(_ row: FolderRow) -> some View {
+        let unavailable = folders.unavailable.contains(row.path)
+        return HStack(spacing: 2) {
+            if row.hasChildren {
+                Button {
+                    setExpanded(row.path, !folders.expanded.contains(row.path))
+                } label: {
+                    Image(systemName: folders.expanded.contains(row.path) ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 12, height: 16)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            } else {
+                Color.clear.frame(width: 12, height: 1)
+            }
+            Label {
+                Text(row.name).lineLimit(1)
+                    .foregroundStyle(unavailable ? Color.secondary : Color.primary)
+            } icon: {
+                Image(systemName: unavailable ? "folder.badge.questionmark" : "folder")
+                    .foregroundStyle(unavailable ? Color.secondary : Color.accentColor)
+            }
+        }
+        .padding(.leading, CGFloat(row.depth) * 14 - 6)
+        .help((row.path as NSString).abbreviatingWithTildeInPath)
+        .tag(SidebarItem.folder(row.path))
+        .contextMenu {
+            Button("Show in Finder") {
+                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: row.path)])
+            }
+            .disabled(unavailable)
+            if row.depth == 0 {
+                Divider()
+                Button("Remove from Sidebar") { removeFolder(row.path) }
+            }
+        }
+    }
+
+    private func setExpanded(_ path: String, _ open: Bool) {
+        if open {
+            OpenedFolders.shared.expanded.insert(path)
+        } else {
+            OpenedFolders.shared.expanded.remove(path)
+        }
+    }
+
+    /// Takes an opened folder out of the sidebar; when the selection is in it, All Notes is shown
+    /// (the file in the editor is saved and closed first).
+    private func removeFolder(_ path: String) {
+        if let selected = app.sidebar?.folderPath, folders.list.owner(of: selected) == path {
+            app.sidebar = .all
+        }
+        OpenedFolders.shared.remove(path)
     }
 
     private func bookRow(_ book: Notebook, depth: Int) -> some View {
