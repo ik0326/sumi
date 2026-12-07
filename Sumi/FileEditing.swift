@@ -63,6 +63,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+/// The stores of files being edited, one per file, so two windows on one file never overwrite each other's edits.
+@MainActor
+enum FileStores {
+    private final class WeakStore {
+        weak var store: LibraryStore?
+        init(_ store: LibraryStore) { self.store = store }
+    }
+
+    /// Keyed by canonical path, so a link and its target share a store too.
+    private static var stores: [String: WeakStore] = [:]
+
+    /// The live store for the file, or a new one. A link is edited through its target, so saving never
+    /// replaces the link with a plain file. nil when the file cannot be opened.
+    static func store(for url: URL) -> LibraryStore? {
+        stores = stores.filter { $0.value.store != nil }
+        guard let path = PathResolver.canonicalPath(url.path) else { return nil }
+        if let live = stores[path]?.store {
+            live.reloadFile()
+            return live
+        }
+        guard let store = LibraryStore(file: URL(fileURLWithPath: path)) else { return nil }
+        stores[path] = WeakStore(store)
+        return store
+    }
+}
+
 /// A window (or a folder window's editor) that edits one Markdown file in place. The file is not added to the library.
 struct FileNoteView: View {
     let url: URL
@@ -90,7 +116,7 @@ struct FileNoteView: View {
         .modifier(DocumentTitle(url: url, enabled: showsTitle))
         .onAppear {
             guard store == nil, !failed else { return }
-            guard let opened = LibraryStore(file: url) else {
+            guard let opened = FileStores.store(for: url) else {
                 failed = true
                 return
             }

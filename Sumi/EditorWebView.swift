@@ -117,6 +117,9 @@ struct EditorWebView: NSViewRepresentable {
         private var pushedMode: ViewMode?
         private var pushedOptions: EditorOptions?
         private var pushedToken = 0
+        /// The text this editor last sent in a "change" or was last given; when the store still holds it,
+        /// a new token is this editor's own edit coming back and the text is not pushed again.
+        private var editorBody: String?
         private var clipboardCount = NSPasteboard.general.changeCount - 1
 
         init(store: LibraryStore, app: AppState) {
@@ -163,11 +166,18 @@ struct EditorWebView: NSViewRepresentable {
                 pushedOptions = wantOptions
                 notePushed = false // editor state is rebuilt with the new options
             }
+            if notePushed, pushedID == wantID, pushedReadOnly == wantReadOnly, pushedToken != wantToken,
+               let id = wantID, let body = editorBody, store.notes[id]?.body == body {
+                // Keeps the cursor of the window that typed; other windows on the same file reload.
+                pushedToken = wantToken
+            }
             if !notePushed || pushedID != wantID || pushedReadOnly != wantReadOnly || pushedToken != wantToken {
                 if let id = wantID, let note = store.notes[id] {
                     editor.call("setNote", ["id": id, "body": note.body, "readOnly": wantReadOnly])
+                    editorBody = note.body
                 } else {
                     editor.call("setNote", NSNull())
+                    editorBody = nil
                 }
                 notePushed = true
                 pushedID = wantID
@@ -195,6 +205,7 @@ struct EditorWebView: NSViewRepresentable {
                 pullClipboard()
             case "change":
                 if let id = msg["id"] as? String, let body = msg["body"] as? String {
+                    if id == pushedID { editorBody = body }
                     store.setBody(id, body)
                 }
             case "save":

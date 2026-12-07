@@ -119,7 +119,7 @@ final class LibraryStore {
     }
 
     /// Picks up a change made to the file by another app, unless there are unsaved edits here.
-    private func reloadFile() {
+    func reloadFile() {
         guard let fileURL, dirtyNotes.isEmpty, let modified = Self.mtime(fileURL), modified != stamps[Self.fileNoteID],
               let raw = try? String(contentsOf: fileURL, encoding: .utf8) else { return }
         stamps[Self.fileNoteID] = modified
@@ -632,7 +632,10 @@ final class LibraryStore {
     }
 
     func setBody(_ id: String, _ body: String) {
+        let before = notes[id]?.body
         update(id) { $0.body = body }
+        // A file store is shared by every window on the file: the others reload the new text.
+        if fileURL != nil, notes[id]?.body != before { externalVersion[id, default: 0] += 1 }
     }
 
     func trash(_ id: String) { update(id, touch: false) { $0.trashed = true; $0.pinned = false } }
