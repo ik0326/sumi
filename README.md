@@ -14,7 +14,7 @@ A simple, native Markdown notes app for macOS — with Vim keybindings, on-devic
 - **Find anything** — `⌘K` opens Telescope to jump to notes, notebooks, tags, headings and commands. Search supports qualifiers such as `tag:work`, `status:active` and `"exact phrase"`.
 - **Note links and backlinks** — type `[[` to link to another note; linked notes show where they are referenced.
 - **Code blocks** — syntax highlighting for about 190 languages (including HCL / Terraform) and completion of keywords, snippets and names used in the note.
-- **Open Markdown files and folders** — open a `.md` file from Finder, `⌘O` or the `sumi` command, and a folder from `⌘O`, by dropping it on Sumi's Dock icon or with `sumi .`. Both open in place, without being added to the library. Reopen them from Open Recent.
+- **Folders of Markdown files** — open a folder with `⌘O`, by dropping it on Sumi's Dock icon or with `sumi .`, and it stays under Folders in the sidebar. Its Markdown files are listed in the middle and edited in place, without being added to the library. Opening a `.md` file from Finder, `⌘O` or `sumi file.md` adds its folder and opens the file.
 - **Table editing** — `Tab` moves between cells and formats the table; a toolbar adds, moves and aligns rows and columns.
 - **On-device AI** — summarize, improve, proofread, translate, suggest titles and tags, ask questions about a note, and optional suggestions while typing. Uses Apple Intelligence, so note text stays on your Mac.
 - **iCloud sync** — keep notes in iCloud Drive and share them between your Macs.
@@ -90,10 +90,8 @@ The first launch creates a **Welcome to Sumi** note that walks through the featu
 Choose **Sumi › Install 'sumi' Command in PATH…** (also in Telescope's `>` commands and Settings › General) to use `sumi` from Terminal. It creates a link at `/usr/local/bin/sumi`; **Uninstall 'sumi' Command from PATH** removes it.
 
 ```sh
-sumi .                    # open the current folder (its Markdown files on the left)
-sumi notes/todo.md        # open a Markdown file (created if it does not exist)
-sumi -n .                 # open in a new window
-sumi -w draft.md          # wait until the window is closed
+sumi .                    # add the current folder to the sidebar and show its Markdown files
+sumi notes/todo.md        # open a Markdown file under its folder (created if it does not exist)
 sumi config               # list the settings
 sumi config theme nord    # change a setting (a running Sumi picks it up at once)
 sumi config vim --reset   # restore the default
