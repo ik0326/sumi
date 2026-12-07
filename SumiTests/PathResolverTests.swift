@@ -105,4 +105,14 @@ final class PathResolverTests: XCTestCase {
         XCTAssertEqual(PathResolver.resolve("nofile", cwd: cwd), .missing("nofile"))
         XCTAssertEqual(PathResolver.resolve("new.png", cwd: cwd), .missing("new.png"))
     }
+
+    func testDeviceIsUnsupported() {
+        XCTAssertEqual(PathResolver.resolve("/dev/null", cwd: cwd), .unsupported("/dev/null"))
+    }
+
+    func testFIFOIsUnsupported() {
+        let fifo = dir.appendingPathComponent("pipe.md").path
+        XCTAssertEqual(mkfifo(fifo, 0o644), 0)
+        XCTAssertEqual(PathResolver.resolve("pipe.md", cwd: cwd), .unsupported("pipe.md"))
+    }
 }

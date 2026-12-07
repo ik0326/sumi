@@ -249,6 +249,10 @@ func main() -> Never {
                 // It appeared meanwhile: open it as it is.
                 switch PathResolver.resolve(new.path, cwd: cwd) {
                 case .file(let found), .folder(let found): url = found
+                case .unsupported:
+                    warn("not a file or folder: \(path)")
+                    status = 1
+                    continue
                 case .create, .missing:
                     warn("no such file or directory: \(path)")
                     status = 1
@@ -261,6 +265,10 @@ func main() -> Never {
             }
         case .missing(let typed):
             warn("no such file or directory: \(typed)")
+            status = 1
+            continue
+        case .unsupported(let typed):
+            warn("not a file or folder: \(typed)")
             status = 1
             continue
         }

@@ -7,6 +7,8 @@ enum PathTarget: Equatable {
     case create(URL)
     /// Neither exists nor can be created; carries the argument as typed.
     case missing(String)
+    /// Exists but is neither a regular file nor a folder (a device, FIFO or socket); carries the argument as typed.
+    case unsupported(String)
 }
 
 enum PathResolver {
@@ -16,6 +18,15 @@ enum PathResolver {
         guard let buffer = realpath(path, nil) else { return nil }
         defer { free(buffer) }
         return String(cString: buffer)
+    }
+
+    /// Whether the item at a canonical path (no links left) is a regular file or a folder. nil when it does not exist.
+    /// Devices, FIFOs and sockets are neither: reading a FIFO would block.
+    static func kind(ofCanonical path: String) -> (isRegularFile: Bool, isFolder: Bool)? {
+        var info = stat()
+        guard lstat(path, &info) == 0 else { return nil }
+        let type = info.st_mode & S_IFMT
+        return (type == S_IFREG, type == S_IFDIR)
     }
 
     /// Resolves a command-line argument against the working folder.
@@ -38,10 +49,11 @@ enum PathResolver {
         var info = stat()
         if lstat(typed, &info) == 0 {
             // Exists, at least as a link. A dangling link is missing, never created over.
-            guard let real = canonicalPath(typed), fm.fileExists(atPath: real, isDirectory: &isFolder) else {
+            guard let real = canonicalPath(typed), let item = kind(ofCanonical: real) else {
                 return .missing(argument)
             }
-            if isFolder.boolValue { return .folder(URL(fileURLWithPath: real, isDirectory: true)) }
+            if item.isFolder { return .folder(URL(fileURLWithPath: real, isDirectory: true)) }
+            guard item.isRegularFile else { return .unsupported(argument) }
             return namesFolder ? .missing(argument) : .file(URL(fileURLWithPath: real, isDirectory: false))
         }
 
