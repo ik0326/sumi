@@ -36,46 +36,83 @@ func fail(_ message: String, code: Int32 = 1) -> Never {
     exit(code)
 }
 
+/// The path the app and this command compare: links resolved, `/private` kept.
+func canonical(_ url: URL) -> String {
+    PathResolver.canonicalPath(url.path) ?? url.standardizedFileURL.path
+}
+
 /// The Sumi.app this command is part of (…/Sumi.app/Contents/Helpers/sumi), or SUMI_APP.
 func appURL() -> URL? {
-    if let path = ProcessInfo.processInfo.environment["SUMI_APP"] { return URL(fileURLWithPath: path) }
-    guard let executable = Bundle.main.executableURL?.resolvingSymlinksInPath() else { return nil }
-    let app = executable.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    if let path = ProcessInfo.processInfo.environment["SUMI_APP"] {
+        return URL(fileURLWithPath: canonical(URL(fileURLWithPath: path)), isDirectory: true)
+    }
+    guard let executable = Bundle.main.executableURL else { return nil }
+    let app = URL(fileURLWithPath: canonical(executable))
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     return app.pathExtension == "app" ? app : nil
+}
+
+func requireApp() -> URL {
+    guard let app = appURL() else {
+        fail("cannot find Sumi.app\n"
+             + "Install it from Sumi › Install 'sumi' Command in PATH, or link to Sumi.app/Contents/Helpers/sumi.")
+    }
+    return app
+}
+
+/// NSWorkspace hands URLs to whichever copy with this bundle ID is already running, not to `app`.
+/// So refuse when another copy runs: its windows would not be the ones this command expects.
+func refuseOtherRunningCopies(of app: URL) {
+    let expected = canonical(app)
+    for running in NSRunningApplication.runningApplications(withBundleIdentifier: CLIProtocol.bundleID) {
+        guard let bundle = running.bundleURL, !running.isTerminated else { continue }
+        let path = canonical(bundle)
+        if path != expected {
+            fail("another copy of Sumi is running (\(path)). Quit it, or use the sumi command of that copy.")
+        }
+    }
 }
 
 func version(of app: URL) -> String {
     Bundle(url: app)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
 }
 
-/// Runs the main run loop (and so the main queue) until `done` is true.
-func spin(until done: () -> Bool) {
+/// Runs the main run loop (and so the main queue) until `done` is true, or until `timeout` seconds pass.
+/// Returns false on timeout.
+@discardableResult
+func spin(timeout: TimeInterval? = nil, until done: () -> Bool) -> Bool {
+    let deadline = timeout.map { Date(timeIntervalSinceNow: $0) }
     while !done() {
+        if let deadline, Date() >= deadline { return false }
         _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.1))
     }
+    return true
 }
 
 /// Opens `urls` in the app, launching it if needed; with no URLs, just brings it to the front.
-func send(_ urls: [URL], to app: URL) {
+/// Returns the app process that took the request.
+func send(_ urls: [URL], to app: URL) -> NSRunningApplication? {
     let configuration = NSWorkspace.OpenConfiguration()
     configuration.activates = true
     // Development: a launched app uses the same scratch library as this shell (see LibraryStore.localRoot).
     let environment = ProcessInfo.processInfo.environment
     configuration.environment = ["SUMI_LOCAL_ROOT", "SUMI_CLOUD_ROOT"].reduce(into: [:]) { $0[$1] = environment[$1] }
-    let result = Box<(done: Bool, error: Error?)>((false, nil))
-    let completion: @Sendable (NSRunningApplication?, Error?) -> Void = { _, error in
-        DispatchQueue.main.async { result.value = (true, error) }
+    let result = Box<(done: Bool, app: NSRunningApplication?, error: Error?)>((false, nil, nil))
+    let completion: @Sendable (NSRunningApplication?, Error?) -> Void = { running, error in
+        DispatchQueue.main.async { result.value = (true, running, error) }
     }
     if urls.isEmpty {
         NSWorkspace.shared.openApplication(at: app, configuration: configuration, completionHandler: completion)
     } else {
         NSWorkspace.shared.open(urls, withApplicationAt: app, configuration: configuration, completionHandler: completion)
     }
-    spin { result.value.done }
+    guard spin(timeout: 30, until: { result.value.done }) else { fail("Sumi did not respond") }
     if let error = result.value.error { fail(error.localizedDescription) }
+    return result.value.app
 }
 
-/// Waits for the app to report that the windows opened with these tokens closed, or for the app to quit.
+/// Waits for the app to report that the windows opened with these tokens closed,
+/// or for the app process that opened them to quit.
 final class Waiter: @unchecked Sendable {
     private var pending: Set<String>
     private var observer: NSObjectProtocol?
@@ -88,10 +125,16 @@ final class Waiter: @unchecked Sendable {
         }
     }
 
-    func wait() {
-        spin {
-            pending.isEmpty || NSRunningApplication.runningApplications(withBundleIdentifier: CLIProtocol.bundleID).isEmpty
+    /// `process`: the app that took the request. When NSWorkspace did not say, any running copy at `app` will do.
+    func wait(for process: NSRunningApplication?, app: URL) {
+        let expected = canonical(app)
+        func quit() -> Bool {
+            if let process { return process.isTerminated }
+            return !NSRunningApplication.runningApplications(withBundleIdentifier: CLIProtocol.bundleID).contains {
+                !$0.isTerminated && $0.bundleURL.map(canonical) == expected
+            }
         }
+        spin { pending.isEmpty || quit() }
         if let observer { DistributedNotificationCenter.default().removeObserver(observer) }
     }
 }
@@ -112,10 +155,13 @@ func runConfig(_ args: [String]) -> Never {
 
     switch args.count {
     case 0:
-        let width = SettingsSchema.all.map(\.name.count).max() ?? 0
-        for setting in SettingsSchema.all {
-            let name = setting.name.padding(toLength: width, withPad: " ", startingAt: 0)
-            print("\(name)  \(current(setting).display)    (\(setting.choicesText))")
+        let rows = SettingsSchema.all.map { (name: $0.name, value: current($0).display, choices: $0.choicesText) }
+        let nameWidth = rows.map(\.name.count).max() ?? 0
+        let valueWidth = rows.map(\.value.count).max() ?? 0
+        for row in rows {
+            let name = row.name.padding(toLength: nameWidth, withPad: " ", startingAt: 0)
+            let value = row.value.padding(toLength: valueWidth, withPad: " ", startingAt: 0)
+            print("\(name)  \(value)    (\(row.choices))")
         }
     case 1:
         print(current(setting(args[0])).display)
@@ -135,7 +181,7 @@ func runConfig(_ args: [String]) -> Never {
             let code = value?.display ?? "system"
             CFPreferencesSetAppValue("AppleLanguages" as CFString, code == "system" ? nil : [code] as AnyObject, domain)
         }
-        CFPreferencesAppSynchronize(domain)
+        guard CFPreferencesAppSynchronize(domain) else { fail("could not save the setting") }
         DistributedNotificationCenter.default().postNotificationName(
             CLIProtocol.settingsChanged, object: setting.key, userInfo: nil, deliverImmediately: true)
         if let note = setting.note { print(note) }
@@ -151,44 +197,68 @@ func main() -> Never {
 
     var newWindow = false, wait = false, onlyPaths = false
     var paths: [String] = []
+    let shortFlags: Set<Character> = ["n", "w", "h", "v"]
     for arg in args {
         if onlyPaths || !arg.hasPrefix("-") || arg == "-" {
             paths.append(arg)
             continue
         }
-        switch arg {
-        case "--": onlyPaths = true
-        case "-n", "--new-window": newWindow = true
-        case "-w", "--wait": wait = true
-        case "-h", "--help":
-            print(usage)
-            exit(0)
-        case "-v", "--version":
-            guard let app = appURL() else { fail("cannot find Sumi.app") }
-            print(version(of: app))
-            exit(0)
-        default:
-            fail("unknown option: \(arg)\n\n\(usage)", code: 2)
+        // `-nw` is `-n -w`; every letter must be a known flag.
+        var options = [arg]
+        if !arg.hasPrefix("--"), arg.count > 2 {
+            let letters = arg.dropFirst()
+            guard letters.allSatisfy(shortFlags.contains) else { fail("unknown option: \(arg)\n\n\(usage)", code: 2) }
+            options = letters.map { "-\($0)" }
+        }
+        for option in options {
+            switch option {
+            case "--": onlyPaths = true
+            case "-n", "--new-window": newWindow = true
+            case "-w", "--wait": wait = true
+            case "-h", "--help":
+                print(usage)
+                exit(0)
+            case "-v", "--version":
+                print(version(of: requireApp()))
+                exit(0)
+            default:
+                fail("unknown option: \(arg)\n\n\(usage)", code: 2)
+            }
         }
     }
-    guard let app = appURL() else { fail("cannot find Sumi.app") }
+    let app = requireApp()
+    // Before any file is created or anything is sent.
+    refuseOtherRunningCopies(of: app)
 
     var status: Int32 = 0
     var urls: [URL] = []
     var tokens = Set<String>()
     let cwd = FileManager.default.currentDirectoryPath
     for path in paths {
-        let url: URL
+        var url: URL
         switch PathResolver.resolve(path, cwd: cwd) {
         case .file(let found), .folder(let found):
             url = found
         case .create(let new):
-            guard FileManager.default.createFile(atPath: new.path, contents: Data()) else {
-                warn("cannot create \(new.path)")
+            url = new
+            let descriptor = open(new.path, O_WRONLY | O_CREAT | O_EXCL, 0o644)
+            let error = errno
+            if descriptor >= 0 {
+                close(descriptor)
+            } else if error == EEXIST {
+                // It appeared meanwhile: open it as it is.
+                switch PathResolver.resolve(new.path, cwd: cwd) {
+                case .file(let found), .folder(let found): url = found
+                case .create, .missing:
+                    warn("no such file or directory: \(path)")
+                    status = 1
+                    continue
+                }
+            } else {
+                warn("cannot create \(new.path): \(String(cString: strerror(error)))")
                 status = 1
                 continue
             }
-            url = new
         case .missing(let typed):
             warn("no such file or directory: \(typed)")
             status = 1
@@ -203,8 +273,8 @@ func main() -> Never {
     if urls.isEmpty && !paths.isEmpty { exit(status) }
 
     let waiter = tokens.isEmpty ? nil : Waiter(tokens)
-    send(urls, to: app)
-    waiter?.wait()
+    let process = send(urls, to: app)
+    waiter?.wait(for: process, app: app)
     exit(status)
 }
 
