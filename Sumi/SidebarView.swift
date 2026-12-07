@@ -310,7 +310,7 @@ struct SidebarView: View {
             }
         }
         .padding(.leading, CGFloat(row.depth) * 14 - 6)
-        .background(alignment: .leading) { indentGuides(depth: row.depth) }
+        .background(alignment: .leading) { indentGuides(for: row) }
         .help((row.path as NSString).abbreviatingWithTildeInPath)
         .tag(SidebarItem.folder(row.path))
         .contextMenu {
@@ -325,17 +325,39 @@ struct SidebarView: View {
         }
     }
 
-    /// Faint vertical lines under the triangle of each folder this row is in, so the levels are easy to follow.
+    /// Tree lines, drawn faintly so the levels are easy to follow: a vertical line under the triangle of each
+    /// folder this row is in, and a short horizontal line into this row (├─, or └─ on the last subfolder).
     /// They reach past the row's own height to meet the rows above and below.
-    private func indentGuides(depth: Int) -> some View {
-        ZStack(alignment: .leading) {
-            ForEach(0..<depth, id: \.self) { level in
-                Rectangle()
-                    .fill(Color.secondary.opacity(0.3))
-                    .frame(width: 1)
-                    .offset(x: CGFloat(level) * 14)
+    private func indentGuides(for row: FolderRow) -> some View {
+        let rows = folders.rows
+        let index = rows.firstIndex(of: row) ?? 0
+        // Whether the folder at `level` has more subfolders below this row.
+        let continues: [Bool] = (0..<row.depth).map { level in
+            for later in rows.dropFirst(index + 1) {
+                if later.depth == level + 1 { return true }
+                if later.depth <= level { return false }
             }
+            return false
         }
+        let reach: CGFloat = row.hasChildren ? 8 : 18
+        return Canvas { context, size in
+            let mid = size.height / 2
+            var path = Path()
+            for level in 0..<row.depth {
+                let x = CGFloat(level) * 14 + 0.5
+                if level == row.depth - 1 {
+                    path.move(to: CGPoint(x: x, y: 0))
+                    path.addLine(to: CGPoint(x: x, y: continues[level] ? size.height : mid))
+                    path.move(to: CGPoint(x: x, y: mid))
+                    path.addLine(to: CGPoint(x: x + reach, y: mid))
+                } else if continues[level] {
+                    path.move(to: CGPoint(x: x, y: 0))
+                    path.addLine(to: CGPoint(x: x, y: size.height))
+                }
+            }
+            context.stroke(path, with: .color(.secondary.opacity(0.35)), lineWidth: 1)
+        }
+        .frame(width: CGFloat(row.depth) * 14 + 20)
         .padding(.vertical, -6)
         .allowsHitTesting(false)
     }
