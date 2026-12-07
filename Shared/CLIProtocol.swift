@@ -26,8 +26,9 @@ enum CLIProtocol {
         return set
     }()
 
-    /// `sumi://open?path=…&instance=…[&wait=…]`
-    static func openURL(path: String, instance: String, wait: String?) -> URL {
+    /// `sumi://open?path=…&instance=…[&wait=…]`, or nil if no such URL can be built.
+    /// Never a plain file URL: that would lose the instance and the wait token, and `sumi -w` would wait forever.
+    static func openURL(path: String, instance: String, wait: String?) -> URL? {
         var items = [("path", path), ("instance", instance)]
         if let wait { items.append(("wait", wait)) }
         var components = URLComponents()
@@ -36,7 +37,7 @@ enum CLIProtocol {
         components.percentEncodedQuery = items
             .map { "\($0.0)=\($0.1.addingPercentEncoding(withAllowedCharacters: valueCharacters) ?? "")" }
             .joined(separator: "&")
-        return components.url ?? URL(fileURLWithPath: path)
+        return components.url
     }
 
     /// nil unless `url` is a `sumi://open` URL with an absolute path.

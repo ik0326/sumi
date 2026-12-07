@@ -1,16 +1,24 @@
 import XCTest
 
 final class CLIProtocolTests: XCTestCase {
-    func testRoundTripKeepsAwkwardPaths() {
+    func testRoundTripKeepsAwkwardPaths() throws {
         for path in ["/tmp/a b.md", "/Users/me/メモ/日記.md", "/x/#1 & 2=3+4?.md", "/x/100%.md"] {
-            let url = CLIProtocol.openURL(path: path, instance: "main", wait: nil)
+            let url = try XCTUnwrap(CLIProtocol.openURL(path: path, instance: "main", wait: nil))
             XCTAssertEqual(CLIProtocol.parseOpen(url), .init(path: path, instance: "main", wait: nil), path)
         }
     }
 
-    func testWaitTokenRoundTrips() {
-        let url = CLIProtocol.openURL(path: "/a.md", instance: "T1", wait: "T1")
+    func testWaitTokenRoundTrips() throws {
+        let url = try XCTUnwrap(CLIProtocol.openURL(path: "/a.md", instance: "T1", wait: "T1"))
         XCTAssertEqual(CLIProtocol.parseOpen(url), .init(path: "/a.md", instance: "T1", wait: "T1"))
+    }
+
+    /// The URL is never a plain file URL: that would drop the instance and the wait token.
+    func testOpenURLIsAlwaysASumiURL() throws {
+        let built: URL? = CLIProtocol.openURL(path: "/a.md", instance: "main", wait: nil)
+        let url = try XCTUnwrap(built)
+        XCTAssertEqual(url.scheme, CLIProtocol.scheme)
+        XCTAssertFalse(url.isFileURL)
     }
 
     func testMissingInstanceMeansMain() {

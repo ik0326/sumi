@@ -266,9 +266,14 @@ func main() -> Never {
         }
         // A waited-for window is always a new one, so its closing can be told apart.
         let token = wait ? UUID().uuidString : nil
-        if let token { tokens.insert(token) }
         let instance = token ?? (newWindow ? UUID().uuidString : WindowTarget.mainInstance)
-        urls.append(CLIProtocol.openURL(path: url.path, instance: instance, wait: token))
+        guard let request = CLIProtocol.openURL(path: url.path, instance: instance, wait: token) else {
+            warn("cannot open \(path)")
+            status = 1
+            continue
+        }
+        if let token { tokens.insert(token) }
+        urls.append(request)
     }
     if urls.isEmpty && !paths.isEmpty { exit(status) }
 
