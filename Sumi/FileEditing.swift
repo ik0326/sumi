@@ -1,18 +1,21 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Routes files and folders opened from Finder, the Dock, File › Open and the `sumi` command to a window.
+/// Routes files and folders opened from Finder, the Dock, File › Open and the `sumi` command to the main window:
+/// a folder goes into the sidebar's Folders section, a Markdown file opens in the editor under its folder.
 @MainActor
 final class FileOpener {
     static let shared = FileOpener()
 
-    struct Request {
-        let target: WindowTarget
-        let isFolder: Bool
+    struct Request: Equatable {
+        /// The folder to show (canonical path).
+        let folder: String
+        /// The file to edit (canonical path), when a file was opened.
+        let file: String?
     }
 
     private var pending: [Request] = []
-    /// Set once the first window exists; opens one file or folder window.
+    /// Set when the main window appears; shows a request and brings that window forward.
     var handler: ((Request) -> Void)? {
         didSet {
             guard let handler else { return }
@@ -23,36 +26,37 @@ final class FileOpener {
     }
 
     /// Accepts file URLs and `sumi://open` URLs.
-    /// Paths are canonicalized like the `sumi` command does, so one file always gets the same window.
+    /// Paths are canonicalized like the `sumi` command does, so a folder is always listed once.
     func open(_ urls: [URL]) {
         for url in urls {
+            let raw: String
             if url.isFileURL {
-                guard let path = PathResolver.canonicalPath(url.path) else { continue }
-                open(WindowTarget(path: path))
+                raw = url.path
             } else if let request = CLIProtocol.parseOpen(url) {
-                guard let path = PathResolver.canonicalPath(request.path) else { continue }
-                open(WindowTarget(path: path, instance: request.instance, waitToken: request.wait))
+                raw = request.path
+            } else {
+                continue
             }
+            guard let path = PathResolver.canonicalPath(raw), let request = Self.request(for: path) else { continue }
+            if let handler { handler(request) } else { pending.append(request) }
         }
     }
 
-    /// `target.path` is canonical. Only Markdown files and folders are opened: Sumi is Markdown-only,
-    /// `sumi://` links can come from web pages, and reading a device or FIFO could block or never end.
-    /// Anything else is skipped silently.
-    private func open(_ target: WindowTarget) {
-        guard let kind = PathResolver.kind(ofCanonical: target.path) else { return }
-        guard kind.isFolder || (kind.isRegularFile && CLIProtocol.isMarkdown(path: target.path)) else { return }
-        RecentItems.shared.add(target.url, isFolder: kind.isFolder)
-        let request = Request(target: target, isFolder: kind.isFolder)
-        if let handler { handler(request) } else { pending.append(request) }
+    /// `path` is canonical. Only Markdown files and folders are opened: Sumi is Markdown-only, `sumi://` links
+    /// can come from web pages, and reading a device or FIFO could block or never end. nil for anything else.
+    static func request(for path: String) -> Request? {
+        guard let kind = PathResolver.kind(ofCanonical: path) else { return nil }
+        if kind.isFolder { return Request(folder: path, file: nil) }
+        guard kind.isRegularFile, CLIProtocol.isMarkdown(path: path) else { return nil }
+        return Request(folder: (path as NSString).deletingLastPathComponent, file: path)
     }
 
     func choose() {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
-        // Folders open in folder windows, like `sumi .`.
+        // Folders go into the sidebar, like `sumi .`.
         panel.canChooseDirectories = true
-        panel.allowedContentTypes = ["md", "markdown", "mdown"].compactMap { UTType(filenameExtension: $0) } + [.folder]
+        panel.allowedContentTypes = CLIProtocol.markdownExtensions.sorted().compactMap { UTType(filenameExtension: $0) } + [.folder]
         if panel.runModal() == .OK { open(panel.urls) }
     }
 }
@@ -67,7 +71,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// The stores of files being edited, one per file, so two windows on one file never overwrite each other's edits.
+/// The stores of files being edited, one per file: a save still running for a file and the editor that
+/// opens it again share one store, so neither overwrites the other's edits.
 @MainActor
 enum FileStores {
     private final class WeakStore {
@@ -91,72 +96,6 @@ enum FileStores {
         guard let store = LibraryStore(file: URL(fileURLWithPath: path)) else { return nil }
         stores[path] = WeakStore(store)
         return store
-    }
-}
-
-/// A window (or a folder window's editor) that edits one Markdown file in place. The file is not added to the library.
-struct FileNoteView: View {
-    let url: URL
-    /// False inside a folder window, which shows the folder's name instead.
-    var showsTitle = true
-    /// Called once the window has closed and the file is saved, so a waiting `sumi -w` sees the final text.
-    var onClosed: (() -> Void)?
-    /// Inside a folder window: hands over this editor's save step, which the folder window runs before
-    /// switching files and before reporting its own close. The folder window then handles the close.
-    var onSaver: ((@escaping Saver) -> Void)?
-    @State private var store: LibraryStore?
-    @State private var app: AppState?
-    @State private var failed = false
-
-    /// Starts saving right away and returns the task that finishes it.
-    typealias Saver = @MainActor () -> Task<Void, Never>
-
-    var body: some View {
-        Group {
-            if let store, let app {
-                EditorPane()
-                    .modifier(ThemedPane(part: .editor))
-                    .modifier(NoteWindowChrome(app: app))
-                    .environment(store)
-                    .environment(app)
-            } else if failed {
-                ContentUnavailableView("This file could not be opened", systemImage: "doc.questionmark",
-                                       description: Text("Sumi opens Markdown files saved as UTF-8."))
-            } else {
-                Color.clear
-            }
-        }
-        .modifier(DocumentTitle(url: url, enabled: showsTitle))
-        .background(WindowCloseObserver {
-            guard onSaver == nil else { return }
-            let saving = store.flatMap { store in app.map { Self.save(store: store, app: $0) } }
-            Task {
-                await saving?.value
-                onClosed?()
-            }
-        })
-        .onAppear {
-            guard store == nil, !failed else { return }
-            guard let opened = FileStores.store(for: url) else {
-                failed = true
-                return
-            }
-            let state = AppState(store: opened)
-            state.selectedNoteID = LibraryStore.fileNoteID
-            store = opened
-            app = state
-            onSaver?({ Self.save(store: opened, app: state) })
-        }
-        // A fallback; the editor's last keystrokes are saved by the close and switch handling above.
-        .onDisappear { store?.flush() }
-    }
-
-    /// Has the editor hand over the text it has not sent yet (typing is sent 200 ms after it stops),
-    /// then writes the file. Messages the page posts before the eval result arrive first.
-    /// The web view is held from the start: a closing window's views may be gone before the task runs.
-    @MainActor
-    static func save(store: LibraryStore, app: AppState) -> Task<Void, Never> {
-        AppState.save(store: store, app: app)
     }
 }
 
@@ -199,19 +138,6 @@ struct WindowCloseObserver: NSViewRepresentable {
             fired = true
             stopObserving()
             onClose?()
-        }
-    }
-}
-
-private struct DocumentTitle: ViewModifier {
-    let url: URL
-    let enabled: Bool
-
-    func body(content: Content) -> some View {
-        if enabled {
-            content.navigationTitle(url.lastPathComponent).navigationDocument(url)
-        } else {
-            content
         }
     }
 }

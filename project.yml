@@ -40,7 +40,7 @@ targets:
             LSHandlerRank: Alternate
             LSItemContentTypes:
               - net.daringfireball.markdown
-          # Folders dropped on the Dock icon or opened with Finder's Open With open folder windows.
+          # Folders dropped on the Dock icon or opened with Finder's Open With go into the sidebar's Folders section.
           # Alternate: Sumi never becomes the default app for folders.
           - CFBundleTypeName: Folder
             CFBundleTypeRole: Viewer

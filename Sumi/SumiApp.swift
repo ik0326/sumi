@@ -29,27 +29,6 @@ struct SumiApp: App {
         }
         .defaultSize(width: 640, height: 520)
 
-        WindowGroup("Markdown File", id: "file", for: WindowTarget.self) { $target in
-            if let target {
-                // Told on a real close, after saving; onDisappear also fires for hidden tabs.
-                FileNoteView(url: target.url, onClosed: { CommandLineBridge.windowClosed(target) })
-                    .frame(minWidth: 420, minHeight: 300)
-            } else {
-                DismissOnAppear()
-            }
-        }
-        .defaultSize(width: 900, height: 700)
-
-        WindowGroup("Folder", id: "folder", for: WindowTarget.self) { $target in
-            if let target {
-                FolderView(target: target, onClosed: { CommandLineBridge.windowClosed(target) })
-                    .frame(minWidth: 640, minHeight: 360)
-            } else {
-                DismissOnAppear()
-            }
-        }
-        .defaultSize(width: 1100, height: 720)
-
         Settings {
             SettingsView()
                 .environment(store)
@@ -117,13 +96,14 @@ struct ContentView: View {
             app.reloadFolder()
             OpenedFolders.shared.rescanAll()
         }
+        .background(MainWindowReader())
         .onAppear {
             app.openQuickNoteWindow = { id in openWindow(id: "quick", value: id) }
-            FileOpener.shared.handler = { request in
-                openWindow(id: request.isFolder ? "folder" : "file", value: request.target)
-                // Bring only the opened window forward: activating the app shows its key window,
-                // which is the one just opened (the sumi command does not activate Sumi itself).
-                DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true) }
+            FileOpener.shared.handler = { [app] request in
+                OpenedFolders.shared.open(request.folder)
+                app.show(folder: request.folder, file: request.file)
+                // Only the main window comes forward; it is opened again when it was closed.
+                MainWindow.bringForward { openWindow(id: "main") }
             }
             registerHotkey()
             applyTheme()

@@ -270,16 +270,6 @@ final class AppState {
         noteOnly.contains(id) || id.hasPrefix("editor:change-note-status-")
     }
 
-    /// Commands that act on the library; they do nothing in a window that edits a file in place.
-    private static let libraryOnly: Set<String> = [
-        "core:new-note", "application:quick-note", "application:new-quick-note", "core:new-notebook", "core:choose-template", "core:delete-note",
-        "core:duplicate-note", "core:pin-note-to-top", "editor:focus-tags", "editor:focus-title", "core:telescope-tags",
-        "core:telescope-notebooks", "core:show-editor-action-menu", "core:show-revisions", "core:navigate-back",
-        "core:navigate-forward", "core:open-next-note", "core:open-prev-note", "core:sidebar-focus",
-        "core:focus-note-list-bar", "core:find", "core:find-global", "editor:copy-link", "core:clear-tag-filter",
-        "view:toggle-sidebar", "view:toggle-distraction-free",
-    ]
-
     func run(_ id: String) {
         if let host {
             // A file shown in the main window: moving around and window-wide commands are the window's.
@@ -294,10 +284,6 @@ final class AppState {
         } else if let file, !Self.windowCommands.contains(id) {
             // Everything about the text goes to the file's editor.
             file.app.run(id)
-            return
-        }
-        if store.fileURL != nil, Self.libraryOnly.contains(id) || id.hasPrefix("editor:change-note-status-") {
-            NSSound.beep()
             return
         }
         if id.hasPrefix("ai:"), let action = AIAction(rawValue: String(id.dropFirst(3))) {

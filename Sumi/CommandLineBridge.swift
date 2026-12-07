@@ -27,17 +27,4 @@ enum CommandLineBridge {
             UserDefaults.standard.removeObject(forKey: key)
         }
     }
-
-    /// Tells a waiting `sumi -w` that its window closed.
-    static func windowClosed(_ target: WindowTarget) {
-        guard let token = target.waitToken else { return }
-        DistributedNotificationCenter.default().postNotificationName(
-            CLIProtocol.windowClosed, object: token, userInfo: nil, deliverImmediately: true)
-    }
-}
-
-/// Closes a window that was restored without its value (e.g. one saved by an older version).
-struct DismissOnAppear: View {
-    @Environment(\.dismiss) private var dismiss
-    var body: some View { Color.clear.onAppear { dismiss() } }
 }
