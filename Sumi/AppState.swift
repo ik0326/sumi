@@ -620,7 +620,13 @@ final class AppState {
         }
         guard let store = FileStores.store(for: URL(fileURLWithPath: path)) else {
             file = nil
-            fileFailed = path
+            if FileManager.default.fileExists(atPath: path) {
+                fileFailed = path
+            } else {
+                // Deleted or moved since the list was read: drop it from the list instead of calling it unreadable.
+                selectedFile = nil
+                reloadFolder()
+            }
             return
         }
         let state = AppState(store: store)
