@@ -50,4 +50,51 @@ final class SettingsSchemaTests: XCTestCase {
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         XCTAssertEqual(Set(json.keys), Set(SettingsSchema.themes))
     }
+
+    func testFontSizeIsAWholeNumber() throws {
+        let size = try XCTUnwrap(SettingsSchema.named("font-size"))
+        XCTAssertThrowsError(try size.parse("13.5")) { error in
+            XCTAssertTrue("\(error)".contains("whole number"), "\(error)")
+        }
+        XCTAssertEqual(try size.parse("13.0"), .number(13))
+        XCTAssertThrowsError(try size.parse("nan"))
+        XCTAssertThrowsError(try size.parse("inf"))
+    }
+
+    func testChoicesIgnoreCase() throws {
+        XCTAssertEqual(try SettingsSchema.named("appearance")?.parse("Dark"), .text("dark"))
+        XCTAssertEqual(try SettingsSchema.named("theme")?.parse("NORD"), .text("nord"))
+        XCTAssertEqual(try SettingsSchema.named("language")?.parse("JA"), .text("ja"))
+        for setting in SettingsSchema.all {
+            if case .choice(let values) = setting.kind { XCTAssertEqual(values, values.map { $0.lowercased() }, setting.name) }
+        }
+    }
+
+    func testStoredNumbersOutsideTheRangeAreIgnored() throws {
+        let size = try XCTUnwrap(SettingsSchema.named("font-size"))
+        XCTAssertNil(size.value(fromPlist: NSNumber(value: 100.0)))
+        XCTAssertNil(size.value(fromPlist: NSNumber(value: 1e300)))
+        XCTAssertNil(size.value(fromPlist: NSNumber(value: Double.nan)))
+        XCTAssertNil(size.value(fromPlist: NSNumber(value: Double.infinity)))
+        XCTAssertEqual(size.value(fromPlist: NSNumber(value: 10)), .number(10))
+    }
+
+    func testStoredBooleansMustBeZeroOrOne() throws {
+        let vim = try XCTUnwrap(SettingsSchema.named("vim"))
+        XCTAssertEqual(vim.value(fromPlist: NSNumber(value: 1)), .bool(true))
+        XCTAssertEqual(vim.value(fromPlist: NSNumber(value: 0)), .bool(false))
+        XCTAssertEqual(vim.value(fromPlist: kCFBooleanFalse), .bool(false))
+        XCTAssertNil(vim.value(fromPlist: NSNumber(value: 2)))
+        XCTAssertNil(vim.value(fromPlist: NSNumber(value: 0.5)))
+        XCTAssertNil(vim.value(fromPlist: NSNumber(value: -1)))
+    }
+
+    func testDisplayOfAnyNumber() {
+        XCTAssertEqual(SettingValue.number(1e300).display, "1e+300")
+        XCTAssertEqual(SettingValue.number(-1e300).display, "-1e+300")
+        XCTAssertEqual(SettingValue.number(.infinity).display, "inf")
+        XCTAssertEqual(SettingValue.number(.nan).display, "nan")
+        XCTAssertEqual(SettingValue.number(-3).display, "-3")
+        XCTAssertEqual(SettingValue.number(Double(Int.max)).display, String(Double(Int.max)))
+    }
 }

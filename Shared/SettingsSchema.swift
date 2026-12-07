@@ -17,7 +17,8 @@ enum SettingValue: Equatable {
     var display: String {
         switch self {
         case .bool(let value): value ? "on" : "off"
-        case .number(let value): value == value.rounded() ? String(Int(value)) : String(value)
+        // Int(exactly:) is nil for fractions, infinities, NaN and numbers too big for Int; none of them trap.
+        case .number(let value): Int(exactly: value).map(String.init) ?? String(value)
         case .text(let value): value
         }
     }
@@ -31,7 +32,8 @@ struct SettingError: Error, Equatable, CustomStringConvertible {
 struct Setting {
     enum Kind: Equatable {
         case bool
-        case number(ClosedRange<Double>)
+        /// `wholeOnly`: the app's control steps by 1, so fractions are refused.
+        case number(ClosedRange<Double>, wholeOnly: Bool = false)
         case choice([String])
     }
 
@@ -47,7 +49,8 @@ struct Setting {
     var choicesText: String {
         switch kind {
         case .bool: "on | off"
-        case .number(let range): "\(Int(range.lowerBound))–\(Int(range.upperBound))"
+        case .number(let range, _):
+            "\(SettingValue.number(range.lowerBound).display)–\(SettingValue.number(range.upperBound).display)"
         case .choice(let values): values.joined(separator: " | ")
         }
     }
@@ -60,23 +63,34 @@ struct Setting {
             case "off", "false", "0", "no": return .bool(false)
             default: throw SettingError(description: "\(name) must be on or off, not \(raw)")
             }
-        case .number(let range):
+        case .number(let range, let wholeOnly):
             guard let number = Double(raw), range.contains(number) else {
                 throw SettingError(description: "\(name) must be a number from \(choicesText), not \(raw)")
             }
+            if wholeOnly, number != number.rounded() {
+                throw SettingError(description: "\(name) must be a whole number from \(choicesText), not \(raw)")
+            }
             return .number(number)
         case .choice(let values):
-            guard values.contains(raw) else { throw SettingError(description: "\(name) cannot be \(raw)") }
-            return .text(raw)
+            // Every choice is lowercase.
+            let choice = raw.lowercased()
+            guard values.contains(choice) else { throw SettingError(description: "\(name) cannot be \(raw)") }
+            return .text(choice)
         }
     }
 
-    /// The stored value, or nil when nothing (or something of another type) is stored.
+    /// The stored value, or nil when nothing, something of another type, or a value out of range is stored
+    /// (another tool may have written it), so the default is shown.
     func value(fromPlist plist: Any?) -> SettingValue? {
+        guard let plist else { return nil }
         switch kind {
-        case .bool: (plist as? NSNumber).map { .bool($0.boolValue) }
-        case .number: (plist as? NSNumber).map { .number($0.doubleValue) }
-        case .choice: (plist as? String).map { .text($0) }
+        case .bool:
+            guard let number = plist as? NSNumber, number.doubleValue == 0 || number.doubleValue == 1 else { return nil }
+            return .bool(number.doubleValue == 1)
+        case .number(let range, _):
+            guard let number = (plist as? NSNumber)?.doubleValue, number.isFinite, range.contains(number) else { return nil }
+            return .number(number)
+        case .choice: return (plist as? String).map { .text($0) }
         }
     }
 }
@@ -91,7 +105,7 @@ enum SettingsSchema {
                 note: "The language changes the next time Sumi starts."),
         Setting(name: "appearance", key: "appTheme", kind: .choice(["system", "light", "dark"]), defaultValue: .text("system")),
         Setting(name: "theme", key: "editorTheme", kind: .choice(themes), defaultValue: .text("default")),
-        Setting(name: "font-size", key: "fontSize", kind: .number(10...28), defaultValue: .number(14)),
+        Setting(name: "font-size", key: "fontSize", kind: .number(10...28, wholeOnly: true), defaultValue: .number(14)),
         Setting(name: "line-numbers", key: "lineNumbers", kind: .bool, defaultValue: .bool(false)),
         Setting(name: "line-wrap", key: "lineWrap", kind: .bool, defaultValue: .bool(true)),
         Setting(name: "readable-width", key: "readableWidth", kind: .bool, defaultValue: .bool(false)),
