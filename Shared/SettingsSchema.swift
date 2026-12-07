@@ -79,7 +79,8 @@ struct Setting {
         }
     }
 
-    /// The stored value, or nil when nothing, something of another type, or a value out of range is stored
+    /// The stored value, or nil when nothing, something of another type, a value out of range or a string that is not
+    /// one of the choices is stored
     /// (another tool may have written it), so the default is shown.
     func value(fromPlist plist: Any?) -> SettingValue? {
         guard let plist else { return nil }
@@ -90,7 +91,9 @@ struct Setting {
         case .number(let range, _):
             guard let number = (plist as? NSNumber)?.doubleValue, number.isFinite, range.contains(number) else { return nil }
             return .number(number)
-        case .choice: return (plist as? String).map { .text($0) }
+        case .choice(let values):
+            guard let text = plist as? String, values.contains(text) else { return nil }
+            return .text(text)
         }
     }
 }

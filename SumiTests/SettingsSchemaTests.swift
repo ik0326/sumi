@@ -97,4 +97,12 @@ final class SettingsSchemaTests: XCTestCase {
         XCTAssertEqual(SettingValue.number(-3).display, "-3")
         XCTAssertEqual(SettingValue.number(Double(Int.max)).display, String(Double(Int.max)))
     }
+
+    func testStoredChoicesMustBeOneOfTheChoices() throws {
+        let theme = try XCTUnwrap(SettingsSchema.named("theme"))
+        XCTAssertEqual(theme.value(fromPlist: "dracula" as NSString), .text("dracula"))
+        XCTAssertNil(theme.value(fromPlist: "neon" as NSString))
+        XCTAssertNil(theme.value(fromPlist: "Nord" as NSString))
+        XCTAssertNil(theme.value(fromPlist: "" as NSString))
+    }
 }
