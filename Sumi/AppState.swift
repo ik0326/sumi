@@ -540,7 +540,11 @@ final class AppState {
             let paths = folderListing?.files.map(\.path) ?? []
             guard !paths.isEmpty else { return }
             let i = paths.firstIndex { $0 == selectedFile }
-            select(file: i.map { paths[min(max($0 + delta, 0), paths.count - 1)] } ?? paths.first)
+            // From the editor (Vim's :n / :N): each file has its own editor, so focus follows to the next one.
+            let fromEditor = file?.app.editor.hasFocus == true
+            let next = i.map { paths[min(max($0 + delta, 0), paths.count - 1)] } ?? paths.first
+            select(file: next)
+            if fromEditor, next != file?.path { _ = focusFileEditor() }
             return
         }
         let list = currentList()
