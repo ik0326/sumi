@@ -42,6 +42,21 @@ final class EditorController {
     }
 }
 
+/// A Markdown file shown in the main window's editor, edited in place through its own store.
+@MainActor
+final class OpenFile {
+    let path: String
+    let store: LibraryStore
+    /// The editor's state: the store's one note and the view mode. Window-wide commands go to its `host`.
+    let app: AppState
+
+    init(path: String, store: LibraryStore, app: AppState) {
+        self.path = path
+        self.store = store
+        self.app = app
+    }
+}
+
 enum TelescopeMode: Hashable {
     case all, commands, notebooks, tags, noteActions, templates, moveToBook, toc, ai
 }
@@ -67,7 +82,11 @@ final class AppState {
     static weak var focused: AppState?
 
     var sidebar: SidebarItem? = .all {
-        didSet { if sidebar != oldValue { tagFilter = [] } }
+        didSet {
+            guard sidebar != oldValue else { return }
+            tagFilter = []
+            folderChanged(from: oldValue?.folderPath)
+        }
     }
     /// Extra tags the note list is narrowed by (all must match).
     var tagFilter: [String] = []
@@ -91,7 +110,14 @@ final class AppState {
     /// The note last viewed in each sidebar item (until the app quits).
     @ObservationIgnored var lastViewed: [SidebarItem: String] = [:]
     var search = ""
-    var viewMode: ViewMode = .edit
+    /// Shared by the main window and the file shown in it: switching to preview stays when going back to notes.
+    var viewMode: ViewMode = .edit {
+        didSet {
+            guard viewMode != oldValue else { return }
+            host?.viewMode = viewMode
+            file?.app.viewMode = viewMode
+        }
+    }
     var sidebarVisible = true
     var distractionFree = false
     /// Keeps this window above other apps' windows. Quick Note windows remember it for next time.
@@ -117,6 +143,22 @@ final class AppState {
     @ObservationIgnored private var forward: [String] = []
     @ObservationIgnored private var navigating = false
     @ObservationIgnored private var telescopeFromEditor = false
+
+    /// On the state of a file shown in the main window: the main window's state. Commands about the window
+    /// (moving between panes, Telescope, new notes…) are handed to it.
+    @ObservationIgnored weak var host: AppState?
+    /// The file chosen in the folder's list (its path). The editor shows it once the previous file is saved.
+    private(set) var selectedFile: String?
+    /// The file in the editor, instead of a note.
+    private(set) var file: OpenFile?
+    /// The chosen file when it could not be opened (not UTF-8).
+    private(set) var fileFailed: String?
+    /// The Markdown files directly in the selected folder; nil while they are read.
+    private(set) var folderListing: FolderListing?
+    @ObservationIgnored private var listingGeneration = 0
+
+    /// The state of what the editor shows: the open file's, or this one.
+    var editing: AppState { file?.app ?? self }
 
     init(store: LibraryStore) { self.store = store }
 
@@ -204,6 +246,30 @@ final class AppState {
         .init(id: "core:save-note", title: "Save", keys: "⌘S"),
     ]
 
+    /// Handled by the main window's state even while a file is shown; a file's state hands them over.
+    /// Everything else is about the text and goes to the file's state. The two never overlap, so a command
+    /// is never handed back and forth.
+    private static let windowCommands: Set<String> = [
+        "core:new-note", "application:quick-note", "application:new-quick-note", "core:new-notebook",
+        "core:choose-template", "view:toggle-distraction-free", "view:toggle-sidebar", "window:toggle-always-on-top",
+        "application:install-command-line", "application:uninstall-command-line",
+        "core:find", "core:find-global", "core:find-clear", "core:clear-tag-filter",
+        "core:toggle-telescope", "core:show-telescope", "core:telescope-commands", "core:telescope-notebooks",
+        "core:telescope-tags", "core:telescope-toc", "ai:menu",
+        "core:navigate-back", "core:navigate-forward", "core:open-next-note", "core:open-prev-note",
+        "core:open-first-note", "core:sidebar-focus", "core:focus-note-list-bar",
+    ]
+
+    private static let noteOnly: Set<String> = [
+        "core:delete-note", "core:duplicate-note", "core:pin-note-to-top", "editor:focus-tags", "editor:focus-title",
+        "core:show-editor-action-menu", "core:show-revisions", "editor:copy-link", "ai:title", "ai:tags",
+    ]
+
+    /// About a library note's title, place and metadata; a file has none of these.
+    static func isNoteOnly(_ id: String) -> Bool {
+        noteOnly.contains(id) || id.hasPrefix("editor:change-note-status-")
+    }
+
     /// Commands that act on the library; they do nothing in a window that edits a file in place.
     private static let libraryOnly: Set<String> = [
         "core:new-note", "application:quick-note", "application:new-quick-note", "core:new-notebook", "core:choose-template", "core:delete-note",
@@ -215,6 +281,21 @@ final class AppState {
     ]
 
     func run(_ id: String) {
+        if let host {
+            // A file shown in the main window: moving around and window-wide commands are the window's.
+            if Self.windowCommands.contains(id) {
+                host.run(id)
+                return
+            }
+            if Self.isNoteOnly(id) {
+                NSSound.beep()
+                return
+            }
+        } else if let file, !Self.windowCommands.contains(id) {
+            // Everything about the text goes to the file's editor.
+            file.app.run(id)
+            return
+        }
         if store.fileURL != nil, Self.libraryOnly.contains(id) || id.hasPrefix("editor:change-note-status-") {
             NSSound.beep()
             return
@@ -224,7 +305,7 @@ final class AppState {
             return
         }
         switch id {
-        case "ai:menu": if selectedNote != nil { showTelescope(.ai) }
+        case "ai:menu": if editing.selectedNote != nil { showTelescope(.ai) }
         case "core:new-note": if isQuickNote { quickNote(new: true) } else { newNote() }
         case "application:quick-note": quickNote()
         case "application:new-quick-note": quickNote(new: true)
@@ -245,7 +326,8 @@ final class AppState {
         case "application:uninstall-command-line": CommandLineInstaller.uninstall()
         case "core:find": focusSearch()
         case "core:find-global":
-            sidebar = .all
+            // From a folder, focusSearch goes to All Notes itself.
+            if sidebar?.folderPath == nil { sidebar = .all }
             focusSearch()
         case "core:find-clear": search = ""
         case "core:toggle-telescope": toggleTelescope(.all)
@@ -254,7 +336,7 @@ final class AppState {
         case "core:telescope-notebooks": showTelescope(.notebooks)
         case "core:telescope-tags": showTelescope(.tags)
         case "core:show-editor-action-menu": if selectedNote != nil { showTelescope(.noteActions) }
-        case "core:telescope-toc": if selectedNote != nil { showTelescope(.toc) }
+        case "core:telescope-toc": if editing.selectedNote != nil { showTelescope(.toc) }
         case "editor:focus-tags": if selectedNote != nil { tagFocusRequest += 1 }
         case "core:clear-tag-filter": tagFilter = []
         case "editor:copy-link": copyLink()
@@ -269,7 +351,12 @@ final class AppState {
         case "core:navigate-forward": navigate(back: false)
         case "core:open-next-note": step(1)
         case "core:open-prev-note": step(-1)
-        case "core:open-first-note": selectedNoteID = currentList().first?.id
+        case "core:open-first-note":
+            if sidebar?.folderPath != nil {
+                select(file: folderListing?.files.first?.path)
+            } else {
+                selectedNoteID = currentList().first?.id
+            }
         case "core:sidebar-focus":
             exitDistractionFree()
             sidebarVisible = true
@@ -318,6 +405,7 @@ final class AppState {
         var bookId: String?
         var status = NoteStatus.none
         var tagIds: [String] = []
+        let fromFolder = sidebar?.folderPath != nil
         switch sidebar ?? .all {
         case .book(let id): bookId = id
         case .status(let s): status = s
@@ -330,7 +418,12 @@ final class AppState {
         search = ""
         if viewMode == .preview { viewMode = .edit }
         selectedNoteID = store.createNote(bookId: bookId, status: status, tagIds: tagIds)
-        titleFocusRequest += 1
+        if fromFolder {
+            // The note editor replaces the folder's views first; a request made now would not reach it.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.titleFocusRequest += 1 }
+        } else {
+            titleFocusRequest += 1
+        }
     }
 
     /// Shows the quick note in its own window: the one used last time, or a new one when there is none.
@@ -444,6 +537,13 @@ final class AppState {
     }
 
     private func step(_ delta: Int) {
+        if sidebar?.folderPath != nil {
+            let paths = folderListing?.files.map(\.path) ?? []
+            guard !paths.isEmpty else { return }
+            let i = paths.firstIndex { $0 == selectedFile }
+            select(file: i.map { paths[min(max($0 + delta, 0), paths.count - 1)] } ?? paths.first)
+            return
+        }
         let list = currentList()
         guard !list.isEmpty else { return }
         guard let i = list.firstIndex(where: { $0.id == selectedNoteID }) else {
@@ -469,6 +569,11 @@ final class AppState {
 
     /// Opens a note, switching the list to a place where it is visible.
     func open(noteID id: String) {
+        // A link in a file opens the library's note in the main window.
+        if let host {
+            host.open(noteID: id)
+            return
+        }
         guard let note = store.notes[id] else {
             NSSound.beep()
             return
@@ -481,6 +586,104 @@ final class AppState {
             if !currentList().contains(where: { $0.id == id }), let book = note.bookId { sidebar = .book(book) }
         }
         selectedNoteID = id
+    }
+
+    // MARK: Files
+
+    /// Starts saving what an editor shows and returns the task that finishes it: the editor first hands over
+    /// the text it has not sent yet (typing is sent 200 ms after it stops), then the store is written.
+    /// The web view and the store are held until then, so the editor may be taken away at once.
+    @discardableResult
+    static func save(store: LibraryStore, app: AppState) -> Task<Void, Never> {
+        let webView = app.editor.webView
+        return Task {
+            _ = await app.editor.eval("window.sumi.flush(); true")
+            withExtendedLifetime(webView) {}
+            store.flush()
+        }
+    }
+
+    /// Saves what the editor shows now: the open file, or the selected note.
+    @discardableResult
+    func saveEditor() -> Task<Void, Never> {
+        Self.save(store: editing.store, app: editing)
+    }
+
+    /// Shows a file of the selected folder in the editor once the file shown now is saved.
+    /// While that save runs, a later choice wins. nil takes the file away.
+    func select(file path: String?) {
+        selectedFile = path
+        fileFailed = nil
+        guard path != file?.path else { return }
+        let saving = file.map { Self.save(store: $0.store, app: $0.app) }
+        Task {
+            await saving?.value
+            guard selectedFile == path else { return }
+            openEditor(path)
+        }
+    }
+
+    private func openEditor(_ path: String?) {
+        // Edits that reached the store while it was being saved are written too.
+        file?.store.flush()
+        guard let path else {
+            file = nil
+            return
+        }
+        guard let store = FileStores.store(for: URL(fileURLWithPath: path)) else {
+            file = nil
+            fileFailed = path
+            return
+        }
+        let state = AppState(store: store)
+        state.selectedNoteID = LibraryStore.fileNoteID
+        state.viewMode = viewMode
+        state.host = self
+        file = OpenFile(path: path, store: store, app: state)
+    }
+
+    /// Saves the file in the editor and takes it away (its folder was left or removed).
+    func closeFile() {
+        selectedFile = nil
+        fileFailed = nil
+        guard let shown = file else { return }
+        Self.save(store: shown.store, app: shown.app)
+        file = nil
+    }
+
+    /// Reads the selected folder's files again, off the main thread. Only the newest read is used.
+    func reloadFolder() {
+        guard let path = sidebar?.folderPath else { return }
+        listingGeneration += 1
+        let generation = listingGeneration
+        Task {
+            let listing = await Task.detached(priority: .userInitiated) { FolderScanner.listing(of: path) }.value
+            guard generation == listingGeneration, sidebar?.folderPath == path else { return }
+            folderListing = listing
+            // The shown file was deleted or moved meanwhile: close it without saving, which would bring it back.
+            if let shown = file, PathResolver.canonicalPath(shown.path) == nil {
+                shown.store.forgetFile()
+                file = nil
+            }
+            if let selected = selectedFile, PathResolver.canonicalPath(selected) == nil {
+                selectedFile = nil
+            }
+        }
+    }
+
+    /// Entering, leaving or switching folders: what the editor shows is saved before it is replaced.
+    private func folderChanged(from old: String?) {
+        let new = sidebar?.folderPath
+        guard old != nil || new != nil else { return }
+        if old == nil {
+            // The note editor gives way to the folder's files.
+            saveEditor()
+            selectedNoteID = nil
+        } else {
+            closeFile()
+        }
+        folderListing = nil
+        reloadFolder()
     }
 
     // MARK: Print / HTML
@@ -569,7 +772,13 @@ final class AppState {
 
     func focusSearch() {
         exitDistractionFree()
-        searchFocusRequest += 1
+        // Notes are searched; a folder's list has no search field. The note list appears first.
+        if sidebar?.folderPath != nil {
+            sidebar = .all
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.searchFocusRequest += 1 }
+        } else {
+            searchFocusRequest += 1
+        }
     }
 
     func focusList() {
@@ -580,7 +789,7 @@ final class AppState {
     // MARK: Telescope
 
     func showTelescope(_ mode: TelescopeMode) {
-        if telescope == nil { telescopeFromEditor = editor.hasFocus }
+        if telescope == nil { telescopeFromEditor = editing.editor.hasFocus }
         telescope = mode
     }
 
@@ -591,7 +800,7 @@ final class AppState {
     func closeTelescope(restoreFocus: Bool = true) {
         telescope = nil
         if restoreFocus, telescopeFromEditor {
-            DispatchQueue.main.async { self.editor.focus() }
+            DispatchQueue.main.async { self.editing.editor.focus() }
         }
     }
 
@@ -642,7 +851,7 @@ final class AppState {
             guard let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
             last = store.createNote(title: url.deletingPathExtension().lastPathComponent, body: text, bookId: bookId)
         }
-        if let last { selectedNoteID = last }
+        if let last { open(noteID: last) }
     }
 
     func exportSelected() {

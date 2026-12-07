@@ -21,6 +21,8 @@ final class LibraryStore {
     @ObservationIgnored private var fileUsesCRLF = false
     /// Removes what `init?(file:)` set up when this store goes away.
     @ObservationIgnored private var fileSession: FileSession?
+    /// Set when the file was deleted or moved: saving would bring it back, so nothing is written any more.
+    @ObservationIgnored private(set) var fileGone = false
     static let fileNoteID = "file"
     @ObservationIgnored private var dirtyNotes = Set<String>()
     @ObservationIgnored private var removedNotes = Set<String>()
@@ -122,6 +124,13 @@ final class LibraryStore {
         fileSession = session
     }
 
+    /// Stops writing to the file: it was deleted or moved, and saving would bring it back.
+    func forgetFile() {
+        saveTask?.cancel()
+        dirtyNotes.removeAll()
+        fileGone = true
+    }
+
     /// Picks up a change made to the file by another app, unless there are unsaved edits here.
     func reloadFile() {
         guard let fileURL, dirtyNotes.isEmpty, let modified = Self.mtime(fileURL), modified != stamps[Self.fileNoteID],
@@ -191,7 +200,7 @@ final class LibraryStore {
     func flush() {
         saveTask?.cancel()
         if let fileURL {
-            if dirtyNotes.contains(Self.fileNoteID), let note = notes[Self.fileNoteID] {
+            if !fileGone, dirtyNotes.contains(Self.fileNoteID), let note = notes[Self.fileNoteID] {
                 let text = fileUsesCRLF ? note.body.replacingOccurrences(of: "\n", with: "\r\n") : note.body
                 try? text.write(to: fileURL, atomically: true, encoding: .utf8)
                 stamps[Self.fileNoteID] = Self.mtime(fileURL)

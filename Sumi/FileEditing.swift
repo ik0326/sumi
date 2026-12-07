@@ -83,7 +83,8 @@ enum FileStores {
     static func store(for url: URL) -> LibraryStore? {
         stores = stores.filter { $0.value.store != nil }
         guard let path = PathResolver.canonicalPath(url.path) else { return nil }
-        if let live = stores[path]?.store {
+        // A store whose file went away writes nothing any more; a file back in its place gets a new one.
+        if let live = stores[path]?.store, !live.fileGone {
             live.reloadFile()
             return live
         }
@@ -155,12 +156,7 @@ struct FileNoteView: View {
     /// The web view is held from the start: a closing window's views may be gone before the task runs.
     @MainActor
     static func save(store: LibraryStore, app: AppState) -> Task<Void, Never> {
-        let webView = app.editor.webView
-        return Task {
-            _ = await app.editor.eval("window.sumi.flush(); true")
-            withExtendedLifetime(webView) {}
-            store.flush()
-        }
+        AppState.save(store: store, app: app)
     }
 }
 
