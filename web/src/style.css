@@ -51,6 +51,7 @@ body { display: flex; flex-direction: column; font-family: var(--sans); }
 #editor .cm-panels { background: var(--bg); color: var(--fg); border-top: 1px solid var(--border) !important; font: 12px var(--mono); }
 #editor .cm-panels input, .cm-panels button { font: 12px var(--mono); }
 #editor .cm-vim-panel { padding: 3px 10px; }
+#editor .sumi-vim-error { color: var(--danger, #d14); }
 #editor .cm-vim-panel input { background: transparent; color: var(--fg); border: none; outline: none; }
 
 .tok-h { color: var(--heading); font-weight: 700; }

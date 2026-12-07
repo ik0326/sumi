@@ -1044,7 +1044,7 @@ final class LibraryStore {
     ## 2. Vim
 
     - Turn on **Vim keybindings** in Settings (`⌘,`) › Editor (off at first). Then the usual Vim commands work (`hjkl`, `dd`, `ciw`, `.`, macros, registers, `/` search, `:s` substitute …)
-    - `:w` save / `:n` `:prev` next and previous note / `:p` preview / `:side` side by side / `:cmd {command id}`
+    - `:w` save / `:n` `:N` next and previous note / `:e {path}` open a Markdown file or folder / `:p` preview / `:side` side by side / `:cmd {command id}`
     - Returning to normal mode switches the input source back to ASCII
     - Yank and paste share the macOS clipboard
     - Add mappings such as `imap jj <Esc>` to the vimrc in Settings (`⌘,`) › Editor
@@ -1193,7 +1193,7 @@ final class LibraryStore {
     ## 2. Vim
 
     - 設定（`⌘,`）› エディタ で **Vim キーバインド** をオンにできます（最初はオフです）。オンにすると Vim の操作が使えます（`hjkl`, `dd`, `ciw`, `.`, マクロ, レジスタ, `/` 検索, `:s` 置換 …）
-    - `:w` 保存 / `:n` `:prev` 次・前のノート / `:p` プレビュー / `:side` 左右分割 / `:cmd {コマンドID}`
+    - `:w` 保存 / `:n` `:N` 次・前のノート / `:e {パス}` Markdown ファイルやフォルダを開く / `:p` プレビュー / `:side` 左右分割 / `:cmd {コマンドID}`
     - ノーマルモードに戻ると、日本語入力が自動で英数に切り替わります
     - ヤンクとペーストは macOS のクリップボードと共通です
     - 設定（`⌘,`）› エディタ の vimrc に `imap jj <Esc>` などのキーマップを書けます

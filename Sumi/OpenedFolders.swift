@@ -7,15 +7,15 @@ final class OpenedFolders {
     static let shared = OpenedFolders()
     private static let key = "openedFolders"
 
-    private(set) var list: FolderList
+    private(set) var list: FolderList { didSet { updateRows() } }
     /// Each opened folder's subfolders that hold Markdown files somewhere below, from its last scan.
-    private(set) var trees: [String: [FolderNode]] = [:]
+    private(set) var trees: [String: [FolderNode]] = [:] { didSet { updateRows() } }
     /// The Markdown files in each opened folder's tree, for Telescope.
     private(set) var files: [String: Set<URL>] = [:]
     /// Opened folders that could not be read at their last scan: moved, deleted or not allowed.
     private(set) var unavailable: Set<String> = []
     /// Folders whose subfolders are shown (until the app quits).
-    var expanded: Set<String> = []
+    var expanded: Set<String> = [] { didSet { updateRows() } }
     /// Bumped per scan of a folder; only the newest scan's result is used, as an older one can finish last.
     @ObservationIgnored private var generations: [String: Int] = [:]
     /// When the last full rescan started, to skip the one on activation when it is this recent.
@@ -25,6 +25,7 @@ final class OpenedFolders {
 
     private init() {
         list = FolderList(paths: UserDefaults.standard.stringArray(forKey: Self.key))
+        updateRows()
         // Open Recent was replaced by this list in 0.11.
         UserDefaults.standard.removeObject(forKey: "recentItems")
         rescanAll()
@@ -41,13 +42,21 @@ final class OpenedFolders {
     }
 
     /// The rows of the Folders section: each opened folder, and its subfolders when it is expanded.
-    var rows: [FolderRow] {
-        list.paths.flatMap { root -> [FolderRow] in
+    /// Kept up to date when the list, a tree or `expanded` changes, so drawing and j / k don't rebuild them.
+    private(set) var rows: [FolderRow] = []
+    /// The tree lines of each row of `rows` (see `FolderScanner.guides(for:)`), at the same index.
+    private(set) var guides: [[Bool]] = []
+
+    private func updateRows() {
+        let rows = list.paths.flatMap { root -> [FolderRow] in
             let tree = trees[root] ?? []
             let row = FolderRow(path: root, depth: 0, hasChildren: !tree.isEmpty)
             guard expanded.contains(root) else { return [row] }
             return [row] + FolderScanner.rows(tree, expanded: expanded, depth: 1)
         }
+        guard rows != self.rows else { return }
+        self.rows = rows
+        guides = FolderScanner.guides(for: rows)
     }
 
     /// Makes the folder at `path` (canonical) selectable: inside an opened folder, the folders above it are

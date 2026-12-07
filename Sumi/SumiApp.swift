@@ -102,6 +102,7 @@ struct ContentView: View {
             FileOpener.shared.handler = { [app] request in
                 OpenedFolders.shared.open(request.folder)
                 app.show(folder: request.folder, file: request.file)
+                if request.focusEditor { _ = app.focusFileEditor() }
                 // Only the main window comes forward; it is opened again when it was closed.
                 MainWindow.bringForward { openWindow(id: "main") }
             }

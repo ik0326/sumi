@@ -48,4 +48,17 @@ final class FolderTreeTests: XCTestCase {
         XCTAssertEqual(tree.map(\.name), ["docs"])
         XCTAssertEqual(tree.first?.children?.map(\.name), ["guide"])
     }
+
+    func testGuidesSayWhichTreeLinesGoOnBelowEachRow() {
+        func row(_ path: String, _ depth: Int) -> FolderRow { FolderRow(path: path, depth: depth, hasChildren: false) }
+        // proj / docs / guide, proj / notes, then another opened folder.
+        let rows = [row("/p", 0), row("/p/docs", 1), row("/p/docs/guide", 2), row("/p/notes", 1), row("/q", 0)]
+        XCTAssertEqual(FolderScanner.guides(for: rows), [
+            [],
+            [true],          // docs: notes follows, so proj's line goes on (├─)
+            [true, false],   // guide: proj's line goes on; it is docs' last subfolder (└─)
+            [false],         // notes: proj's last subfolder (└─)
+            [],
+        ])
+    }
 }

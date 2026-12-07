@@ -57,6 +57,10 @@ T = {
 "Move Column Right": "列を右へ", "Align Left": "左揃え", "Align Center": "中央揃え", "Align Right": "右揃え",
 "Clear Alignment": "揃えを解除", "Note": "ノート", "Pin / Unpin": "ピン留めを切り替え", "View": "表示",
 # Keymap / recorder
+"Not editing a file: give a path, as in :e notes.md": "ファイルを編集していません。:e notes.md のようにパスを指定してください",
+"Cannot create %@": "%@ を作れません", "No such file or folder: %@": "ファイルもフォルダもありません: %@",
+"Not a Markdown file: %@ (Sumi opens .md, .markdown and .mdown)": "Markdown ファイルではありません: %@（Sumi で開けるのは .md、.markdown、.mdown です）",
+"Cannot open %@: not a file or folder": "%@ は開けません: ファイルでもフォルダでもありません",
 "Cannot use key “%@”": "キー「%@」は使えません", "“%@” needs a command id": "「%@」にコマンド ID が必要です",
 "keymap.json is not valid JSON": "keymap.json が正しい JSON ではありません",
 "Press the keys…": "キーを押してください…",

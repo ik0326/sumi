@@ -101,8 +101,8 @@ struct SidebarView: View {
 
             if app.workspace == nil, !folders.paths.isEmpty {
                 Section {
-                    ForEach(folders.rows, id: \.self) { row in
-                        folderRow(row)
+                    ForEach(Array(folders.rows.enumerated()), id: \.element) { index, row in
+                        folderRow(row, guides: index < folders.guides.count ? folders.guides[index] : [])
                     }
                 } header: {
                     HStack {
@@ -208,8 +208,12 @@ struct SidebarView: View {
             switch press.characters {
             case "j": move(1); return .handled
             case "k": move(-1); return .handled
-            case "l": app.focusList(); return .handled
+            case "l":
+                if let path = app.sidebar?.folderPath, openFolder(path) { return .handled }
+                app.focusList()
+                return .handled
             case "h":
+                if let path = app.sidebar?.folderPath { return closeFolder(path) ? .handled : .ignored }
                 guard app.workspace != nil else { return .ignored }
                 app.exitWorkspace()
                 return .handled
@@ -280,7 +284,7 @@ struct SidebarView: View {
     }
 
     /// A folder of the Folders section. Like notebooks, a triangle opens and closes its subfolders.
-    private func folderRow(_ row: FolderRow) -> some View {
+    private func folderRow(_ row: FolderRow, guides: [Bool]) -> some View {
         let unavailable = folders.unavailable.contains(row.path)
         return HStack(spacing: 2) {
             if row.hasChildren {
@@ -306,6 +310,7 @@ struct SidebarView: View {
             }
         }
         .padding(.leading, CGFloat(row.depth) * 14 - 6)
+        .background(alignment: .leading) { indentGuides(depth: row.depth, goesOn: guides, hasChildren: row.hasChildren) }
         .help((row.path as NSString).abbreviatingWithTildeInPath)
         .tag(SidebarItem.folder(row.path))
         .contextMenu {
@@ -318,6 +323,58 @@ struct SidebarView: View {
                 Button("Remove from Sidebar") { removeFolder(row.path) }
             }
         }
+    }
+
+    /// Tree lines, drawn faintly so the levels are easy to follow: a vertical line under the triangle of each
+    /// folder this row is in, and a short horizontal line into this row (├─, or └─ on the last subfolder).
+    /// They reach past the row's own height to meet the rows above and below.
+    private func indentGuides(depth: Int, goesOn: [Bool], hasChildren: Bool) -> some View {
+        let reach: CGFloat = hasChildren ? 8 : 18
+        return Canvas { context, size in
+            let mid = size.height / 2
+            var path = Path()
+            for level in 0..<depth {
+                let x = CGFloat(level) * 14 + 0.5
+                let below = level < goesOn.count && goesOn[level]
+                if level == depth - 1 {
+                    path.move(to: CGPoint(x: x, y: 0))
+                    path.addLine(to: CGPoint(x: x, y: below ? size.height : mid))
+                    path.move(to: CGPoint(x: x, y: mid))
+                    path.addLine(to: CGPoint(x: x + reach, y: mid))
+                } else if below {
+                    path.move(to: CGPoint(x: x, y: 0))
+                    path.addLine(to: CGPoint(x: x, y: size.height))
+                }
+            }
+            context.stroke(path, with: .color(.secondary.opacity(0.35)), lineWidth: 1)
+        }
+        .frame(width: CGFloat(depth) * 14 + 20)
+        .padding(.vertical, -6)
+        .allowsHitTesting(false)
+    }
+
+    /// `l` on a folder, as in a file tree: opens it when it is closed and has subfolders.
+    /// Returns false when there is nothing to open, so `l` moves on to the list.
+    private func openFolder(_ path: String) -> Bool {
+        guard !folders.expanded.contains(path),
+              folders.rows.contains(where: { $0.path == path && $0.hasChildren }) else { return false }
+        setExpanded(path, true)
+        return true
+    }
+
+    /// `h` on a folder: closes it when it is open, otherwise selects the folder it is in.
+    /// Returns false on a closed top-level folder.
+    private func closeFolder(_ path: String) -> Bool {
+        let rows = folders.rows
+        guard let index = rows.firstIndex(where: { $0.path == path }) else { return false }
+        let row = rows[index]
+        if row.hasChildren, folders.expanded.contains(path) {
+            setExpanded(path, false)
+            return true
+        }
+        guard let parent = rows[..<index].last(where: { $0.depth == row.depth - 1 }) else { return false }
+        app.sidebar = .folder(parent.path)
+        return true
     }
 
     private func setExpanded(_ path: String, _ open: Bool) {

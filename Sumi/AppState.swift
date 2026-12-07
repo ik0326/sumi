@@ -7,6 +7,10 @@ import WebKit
 @MainActor
 final class EditorController {
     weak var webView: WKWebView?
+    /// Set by the editor once its page has loaded and shows the note.
+    var isReady = false
+    /// A focus request that came before the page was ready; carried out once it is.
+    var focusWhenReady = false
 
     var hasFocus: Bool {
         guard let webView else { return false }
@@ -36,7 +40,12 @@ final class EditorController {
     }
 
     func focus() {
-        guard let webView else { return }
+        // A file's editor is new each time a file is opened: wait for its page.
+        guard let webView, isReady else {
+            focusWhenReady = true
+            return
+        }
+        focusWhenReady = false
         webView.window?.makeFirstResponder(webView)
         call("focus")
     }
@@ -158,6 +167,8 @@ final class AppState {
     /// The Markdown files directly in the selected folder; nil while they are read.
     private(set) var folderListing: FolderListing?
     @ObservationIgnored private var listingGeneration = 0
+    /// The last listing read of each folder, shown at once when it is selected again while it is read anew.
+    @ObservationIgnored private var listingCache: [String: FolderListing] = [:]
 
     /// The state of what the editor shows: the open file's, or this one.
     var editing: AppState { file?.app ?? self }
@@ -529,7 +540,11 @@ final class AppState {
             let paths = folderListing?.files.map(\.path) ?? []
             guard !paths.isEmpty else { return }
             let i = paths.firstIndex { $0 == selectedFile }
-            select(file: i.map { paths[min(max($0 + delta, 0), paths.count - 1)] } ?? paths.first)
+            // From the editor (Vim's :n / :N): each file has its own editor, so focus follows to the next one.
+            let fromEditor = file?.app.editor.hasFocus == true
+            let next = i.map { paths[min(max($0 + delta, 0), paths.count - 1)] } ?? paths.first
+            select(file: next)
+            if fromEditor, next != file?.path { _ = focusFileEditor() }
             return
         }
         let list = currentList()
@@ -599,7 +614,11 @@ final class AppState {
 
     /// Shows a file of the selected folder in the editor once the file shown now is saved.
     /// While that save runs, a later choice wins. nil takes the file away.
+    /// Set when the editor was asked for before the selected file was open.
+    private var focusFileWhenOpen = false
+
     func select(file path: String?) {
+        if path != selectedFile { focusFileWhenOpen = false }
         selectedFile = path
         fileFailed = nil
         guard path != file?.path else { return }
@@ -634,6 +653,22 @@ final class AppState {
         state.viewMode = viewMode
         state.host = self
         file = OpenFile(path: path, store: store, app: state)
+        if focusFileWhenOpen {
+            focusFileWhenOpen = false
+            state.editor.focus()
+        }
+    }
+
+    /// Asks for the editor of the selected file. When that file is still being opened (the previous one
+    /// is saving), the editor is focused as soon as it is shown.
+    func focusFileEditor() -> Bool {
+        guard let selected = selectedFile else { return false }
+        if let file, file.path == selected {
+            file.app.editor.focus()
+        } else {
+            focusFileWhenOpen = true
+        }
+        return true
     }
 
     /// Saves the file in the editor and takes it away (its folder was left or removed).
@@ -652,8 +687,9 @@ final class AppState {
         let generation = listingGeneration
         Task {
             let listing = await Task.detached(priority: .userInitiated) { FolderScanner.listing(of: path) }.value
+            listingCache[path] = listing
             guard generation == listingGeneration, sidebar?.folderPath == path else { return }
-            folderListing = listing
+            if listing != folderListing { folderListing = listing }
             // The shown file was deleted or moved meanwhile: close it without saving, which would bring it back.
             if let shown = file, PathResolver.canonicalPath(shown.path) == nil {
                 shown.store.forgetFile()
@@ -676,7 +712,7 @@ final class AppState {
         } else {
             closeFile()
         }
-        folderListing = nil
+        folderListing = new.flatMap { listingCache[$0] }
         reloadFolder()
     }
 
