@@ -106,15 +106,16 @@ struct FileRow: View {
             Text(file.name)
                 .font(.headline)
                 .lineLimit(1)
+                .rowForeground()
             if let modified = file.modified {
                 Text(modified.formatted(.relative(presentation: .named)))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .rowForeground(.secondary)
                     .lineLimit(1)
             }
             let snippet = liveText.map(MarkdownSnippet.make) ?? file.snippet
             if !snippet.isEmpty {
-                Text(snippet).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                Text(snippet).font(.callout).rowForeground(.secondary).lineLimit(2)
             }
         }
         .padding(.vertical, 4)

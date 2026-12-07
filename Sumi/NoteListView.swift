@@ -280,15 +280,15 @@ struct NoteRow: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 5) {
                 if note.pinned {
-                    Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.orange)
+                    Image(systemName: "pin.fill").font(.caption2).rowForeground(.orange)
                 }
                 if note.status != .none {
-                    Image(systemName: note.status.symbol).font(.caption).foregroundStyle(note.status.color)
+                    Image(systemName: note.status.symbol).font(.caption).rowForeground(note.status.color)
                 }
                 Text(note.displayTitle)
                     .font(.headline)
                     .lineLimit(1)
-                    .foregroundStyle(note.title.isEmpty ? .secondary : .primary)
+                    .rowForeground(note.title.isEmpty ? .secondary : .primary)
             }
             HStack(spacing: 6) {
                 Text(note.updatedAt.formatted(.relative(presentation: .named)))
@@ -306,12 +306,12 @@ struct NoteRow: View {
                 }
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .rowForeground(.secondary)
             .lineLimit(1)
 
             let s = snippet
             if !s.isEmpty {
-                Text(s).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                Text(s).font(.callout).rowForeground(.secondary).lineLimit(2)
             }
         }
         .padding(.vertical, 4)

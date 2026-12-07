@@ -69,6 +69,28 @@ struct ThemedPane: ViewModifier {
     }
 }
 
+/// Colors the content of a List row. A row selected in a focused list sits on the accent-colored
+/// selection, so its text and icons turn white there, as in native lists; otherwise they keep
+/// `style`, or the pane's foreground when none is given.
+struct RowForeground: ViewModifier {
+    let style: AnyShapeStyle?
+    @Environment(\.backgroundProminence) private var prominence
+    @Environment(\.palette) private var palette
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(prominence == .increased
+            ? AnyShapeStyle(Color(nsColor: .alternateSelectedControlTextColor))
+            : style ?? AnyShapeStyle(palette?.foreground ?? Color.primary))
+    }
+}
+
+extension View {
+    /// The pane's foreground, or white on a focused selection.
+    func rowForeground() -> some View { modifier(RowForeground(style: nil)) }
+    /// `style`, or white on a focused selection.
+    func rowForeground<S: ShapeStyle>(_ style: S) -> some View { modifier(RowForeground(style: AnyShapeStyle(style))) }
+}
+
 /// Reads the theme setting and hands the palette to everything inside one window.
 struct ThemedWindow: ViewModifier {
     @AppStorage("editorTheme") private var theme = "default"

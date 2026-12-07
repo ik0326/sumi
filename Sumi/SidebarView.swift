@@ -272,8 +272,9 @@ struct SidebarView: View {
         Label {
             Text(L(title)).lineLimit(1)
         } icon: {
-            Image(systemName: symbol).foregroundStyle(tint ?? Color.accentColor)
+            Image(systemName: symbol).rowForeground(tint ?? Color.accentColor)
         }
+        .rowForeground()
         .badge(store.count(item, showFinished: showFinished, workspace: app.workspace))
         .tag(item)
     }
@@ -288,7 +289,7 @@ struct SidebarView: View {
                 } label: {
                     Image(systemName: folders.expanded.contains(row.path) ? "chevron.down" : "chevron.right")
                         .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.secondary)
+                        .rowForeground(.secondary)
                         .frame(width: 12, height: 16)
                         .contentShape(Rectangle())
                 }
@@ -298,10 +299,10 @@ struct SidebarView: View {
             }
             Label {
                 Text(row.name).lineLimit(1)
-                    .foregroundStyle(unavailable ? Color.secondary : Color.primary)
+                    .rowForeground(unavailable ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
             } icon: {
                 Image(systemName: unavailable ? "folder.badge.questionmark" : "folder")
-                    .foregroundStyle(unavailable ? Color.secondary : Color.accentColor)
+                    .rowForeground(unavailable ? Color.secondary : Color.accentColor)
             }
         }
         .padding(.leading, CGFloat(row.depth) * 14 - 6)
@@ -344,7 +345,7 @@ struct SidebarView: View {
                 } label: {
                     Image(systemName: collapsed.contains(book.id) ? "chevron.right" : "chevron.down")
                         .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.secondary)
+                        .rowForeground(.secondary)
                         .frame(width: 12, height: 16)
                         .contentShape(Rectangle())
                 }
@@ -357,6 +358,7 @@ struct SidebarView: View {
             } icon: {
                 Image(systemName: "book.closed")
             }
+            .rowForeground()
         }
         .padding(.leading, CGFloat(max(depth, 0)) * 14 - 6)
         .badge(store.count(.book(book.id), showFinished: showFinished))
