@@ -18,6 +18,10 @@ final class OpenedFolders {
     var expanded: Set<String> = []
     /// Bumped per scan of a folder; only the newest scan's result is used, as an older one can finish last.
     @ObservationIgnored private var generations: [String: Int] = [:]
+    /// When the last full rescan started, to skip the one on activation when it is this recent.
+    @ObservationIgnored private var lastRescanAll: Date?
+    /// Switching apps often should not read every opened folder's tree each time.
+    static let activationRescanInterval: TimeInterval = 30
 
     private init() {
         list = FolderList(paths: UserDefaults.standard.stringArray(forKey: Self.key))
@@ -71,7 +75,15 @@ final class OpenedFolders {
     }
 
     func rescanAll() {
+        lastRescanAll = Date()
         list.paths.forEach(rescan)
+    }
+
+    /// The rescan when the app becomes active: skipped if a full rescan started less than
+    /// `activationRescanInterval` ago. Opening a folder still reads it at once.
+    func rescanAllOnActivation() {
+        if let last = lastRescanAll, Date().timeIntervalSince(last) < Self.activationRescanInterval { return }
+        rescanAll()
     }
 
     /// Reads one opened folder again, off the main thread.

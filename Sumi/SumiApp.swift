@@ -94,7 +94,7 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             // Files may have been added, changed or removed meanwhile.
             app.reloadFolder()
-            OpenedFolders.shared.rescanAll()
+            OpenedFolders.shared.rescanAllOnActivation()
         }
         .background(MainWindowReader())
         .onAppear {
