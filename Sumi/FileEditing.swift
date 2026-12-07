@@ -1,25 +1,46 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Routes Markdown files opened from Finder, the Dock or File › Open to a window.
+/// Routes files and folders opened from Finder, the Dock, File › Open and the `sumi` command to a window.
 @MainActor
 final class FileOpener {
     static let shared = FileOpener()
-    private var pending: [URL] = []
-    /// Set once the first window exists; opens one file window.
-    var handler: ((URL) -> Void)? {
+
+    struct Request {
+        let target: WindowTarget
+        let isFolder: Bool
+    }
+
+    private var pending: [Request] = []
+    /// Set once the first window exists; opens one file or folder window.
+    var handler: ((Request) -> Void)? {
         didSet {
             guard let handler else { return }
-            let urls = pending
+            let requests = pending
             pending = []
-            urls.forEach(handler)
+            requests.forEach(handler)
         }
     }
 
+    /// Accepts file URLs and `sumi://open` URLs.
+    /// Paths are canonicalized like the `sumi` command does, so one file always gets the same window.
     func open(_ urls: [URL]) {
-        for url in urls where url.isFileURL {
-            if let handler { handler(url) } else { pending.append(url) }
+        for url in urls {
+            if url.isFileURL {
+                guard let path = PathResolver.canonicalPath(url.path) else { continue }
+                open(WindowTarget(path: path))
+            } else if let request = CLIProtocol.parseOpen(url) {
+                guard let path = PathResolver.canonicalPath(request.path) else { continue }
+                open(WindowTarget(path: path, instance: request.instance, waitToken: request.wait))
+            }
         }
+    }
+
+    private func open(_ target: WindowTarget) {
+        var isFolder: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: target.path, isDirectory: &isFolder) else { return }
+        let request = Request(target: target, isFolder: isFolder.boolValue)
+        if let handler { handler(request) } else { pending.append(request) }
     }
 
     func choose() {
@@ -32,14 +53,20 @@ final class FileOpener {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        MainActor.assumeIsolated { CommandLineBridge.start() }
+    }
+
     func application(_ application: NSApplication, open urls: [URL]) {
         MainActor.assumeIsolated { FileOpener.shared.open(urls) }
     }
 }
 
-/// A window that edits one Markdown file in place. The file is not added to the library.
+/// A window (or a folder window's editor) that edits one Markdown file in place. The file is not added to the library.
 struct FileNoteView: View {
     let url: URL
+    /// False inside a folder window, which shows the folder's name instead.
+    var showsTitle = true
     @State private var store: LibraryStore?
     @State private var app: AppState?
     @State private var failed = false
@@ -59,8 +86,7 @@ struct FileNoteView: View {
                 Color.clear
             }
         }
-        .navigationTitle(url.lastPathComponent)
-        .navigationDocument(url)
+        .modifier(DocumentTitle(url: url, enabled: showsTitle))
         .onAppear {
             guard store == nil, !failed else { return }
             guard let opened = LibraryStore(file: url) else {
@@ -73,5 +99,18 @@ struct FileNoteView: View {
             app = state
         }
         .onDisappear { store?.flush() }
+    }
+}
+
+private struct DocumentTitle: ViewModifier {
+    let url: URL
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.navigationTitle(url.lastPathComponent).navigationDocument(url)
+        } else {
+            content
+        }
     }
 }

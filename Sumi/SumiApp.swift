@@ -29,13 +29,27 @@ struct SumiApp: App {
         }
         .defaultSize(width: 640, height: 520)
 
-        WindowGroup("Markdown File", id: "file", for: URL.self) { $url in
-            if let url {
-                FileNoteView(url: url)
+        WindowGroup("Markdown File", id: "file", for: WindowTarget.self) { $target in
+            if let target {
+                FileNoteView(url: target.url)
                     .frame(minWidth: 420, minHeight: 300)
+                    .onDisappear { CommandLineBridge.windowClosed(target) }
+            } else {
+                DismissOnAppear()
             }
         }
         .defaultSize(width: 900, height: 700)
+
+        WindowGroup("Folder", id: "folder", for: WindowTarget.self) { $target in
+            if let target {
+                Text(target.path)
+                    .frame(minWidth: 640, minHeight: 360)
+                    .onDisappear { CommandLineBridge.windowClosed(target) }
+            } else {
+                DismissOnAppear()
+            }
+        }
+        .defaultSize(width: 1100, height: 720)
 
         Settings {
             SettingsView()
@@ -93,7 +107,9 @@ struct ContentView: View {
         }
         .onAppear {
             app.openQuickNoteWindow = { id in openWindow(id: "quick", value: id) }
-            FileOpener.shared.handler = { url in openWindow(id: "file", value: url) }
+            FileOpener.shared.handler = { request in
+                openWindow(id: request.isFolder ? "folder" : "file", value: request.target)
+            }
             registerHotkey()
             applyTheme()
             Updater.shared.start()
