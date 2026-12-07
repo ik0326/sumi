@@ -159,7 +159,7 @@ The on-device model reads about the first %d characters of long text.''':
 "Detail": "詳細", "Move to Top Level": "最上位に移動", "New Sub-notebook…": "新規サブノートブック…", "Rename…": "名前を変更…",
 "Delete…": "削除…",
 # Files
-"Open…": "開く…", "Markdown File": "Markdown ファイル", "Show in Finder": "Finder に表示",
+"Open…": "開く…", "Show in Finder": "Finder に表示",
 "This file could not be opened": "このファイルは開けませんでした",
 "Sumi opens Markdown files saved as UTF-8.": "Sumi で開けるのは、UTF-8 で保存された Markdown ファイルです。",
 # Updates
@@ -178,8 +178,9 @@ The on-device model reads about the first %d characters of long text.''':
 "Go to tag…   ( ⌘↩ add to filter   ⇧↩ tag this note )": "タグへ移動…   ( ⌘↩ 絞り込みに追加   ⇧↩ このノートに付ける )",
 "Note actions…": "ノートの操作…", "Choose a template…": "テンプレートを選ぶ…", "Move to notebook…": "ノートブックへ移動…",
 "Jump to heading…": "見出しへ移動…", "AI actions…   ( works on the selection, or the whole note )": "AI の操作…   ( 選択範囲、なければノート全体が対象 )",
-# Command line, folders and recent items
-"Open Recent": "最近使った項目を開く", "Clear Menu": "メニューを消去",
+# Command line and folders
+"Folders": "フォルダ", "Remove from Sidebar": "サイドバーから外す", "No Markdown Files": "Markdown ファイルがありません",
+"Choose a file from the list.": "一覧からファイルを選んでください。",
 "Install 'sumi' Command in PATH": "'sumi' コマンドを PATH にインストール",
 "Uninstall 'sumi' Command from PATH": "'sumi' コマンドを PATH からアンインストール",
 "Install 'sumi' Command in PATH…": "'sumi' コマンドを PATH にインストール…",
@@ -190,10 +191,9 @@ The on-device model reads about the first %d characters of long text.''':
 "Open files and folders from Terminal: sumi . or sumi file.md": "ターミナルからファイルやフォルダを開けます: sumi . や sumi file.md",
 "Creates /usr/local/bin/sumi, a link to the command inside Sumi. Run sumi --help to see what it can do.":
     "/usr/local/bin/sumi に、Sumi に含まれるコマンドへのリンクを作ります。使い方は sumi --help で表示できます。",
-"Folder": "フォルダ",
 "This folder could not be opened": "このフォルダは開けませんでした",
 "It may have been moved or deleted, or Sumi may not be allowed to read it.": "移動または削除されたか、Sumi に読み取りが許可されていない可能性があります。",
-"Choose a File": "ファイルを選択", "Markdown files in this folder are listed on the left.": "このフォルダの Markdown ファイルが左に表示されます。",
+"Choose a File": "ファイルを選択",
 "Too many files to show them all.": "ファイルが多すぎるため、すべては表示できません。",
 "The sumi command is installed.": "sumi コマンドはインストールされています。",
 "Open a new Terminal window and try sumi --help.": "新しいターミナルのウインドウで sumi --help を試してください。",
