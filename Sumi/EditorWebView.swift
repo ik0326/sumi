@@ -104,6 +104,10 @@ struct EditorWebView: NSViewRepresentable {
         let app: AppState
         weak var webView: WKWebView?
 
+        /// Where `[[` finds and creates notes: the library. A file shown in the main window has a store of
+        /// its own that holds only the file, so links from it go to the main window's library.
+        private var library: LibraryStore { app.host?.store ?? store }
+
         var ready = false
         var wantID: String?
         var wantReadOnly = false
@@ -219,19 +223,21 @@ struct EditorWebView: NSViewRepresentable {
                 guard let req = msg["req"] as? Int else { break }
                 let q = (msg["q"] as? String ?? "").trimmingCharacters(in: .whitespaces)
                 let exclude = msg["exclude"] as? String
-                let items = store.notes.values
+                let library = library
+                let items = library.notes.values
                     .filter { !$0.trashed && $0.id != exclude && (q.isEmpty || $0.title.localizedCaseInsensitiveContains(q)) }
                     .sorted { $0.updatedAt > $1.updatedAt }
                     .prefix(20)
-                    .map { ["id": $0.id, "title": $0.displayTitle, "book": store.book($0.bookId)?.name ?? ""] }
+                    .map { ["id": $0.id, "title": $0.displayTitle, "book": library.book($0.bookId)?.name ?? ""] }
                 app.editor.call("notesResult", ["req": req, "items": Array(items)])
             case "createLinked":
                 if let title = msg["title"] as? String, !title.isEmpty {
-                    let id = store.createNote(title: title, bookId: app.selectedNote?.bookId)
+                    // A file is in no notebook: its new note goes to the library's top level.
+                    let id = library.createNote(title: title, bookId: app.host == nil ? app.selectedNote?.bookId : nil)
                     app.editor.call("insertText", ["text": AppState.markdownLink(title: title, id: id)])
                 }
             case "dropNote":
-                if let id = msg["id"] as? String, let note = store.notes[id] {
+                if let id = msg["id"] as? String, let note = library.notes[id] {
                     app.editor.call("insertText", ["text": AppState.markdownLink(title: note.displayTitle, id: id)])
                 }
             case "openNote":
