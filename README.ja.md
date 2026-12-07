@@ -93,13 +93,11 @@ npm run notices    # THIRD_PARTY_NOTICES.md を作り直す
 sumi .                    # 今いるフォルダを開く（左に Markdown ファイルの一覧）
 sumi notes/todo.md        # Markdown ファイルを開く（なければ作る）
 sumi -n .                 # 新しいウインドウで開く
-sumi -w COMMIT_EDITMSG    # ウインドウを閉じるまで待つ
+sumi -w draft.md          # ウインドウを閉じるまで待つ
 sumi config               # 設定の一覧
 sumi config theme nord    # 設定を変える（起動中の Sumi にすぐ反映）
 sumi config vim --reset   # 既定値に戻す
 ```
-
-Git のコミットメッセージを Sumi で書くには `git config --global core.editor "sumi -w"` とします。
 
 ## ノートの保存場所
 

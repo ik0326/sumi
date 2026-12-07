@@ -15,7 +15,6 @@ Usage:
 Options:
   -n, --new-window   Open a new window even if the path is already open
   -w, --wait         Wait until the opened windows are closed
-                     (git config --global core.editor "sumi -w")
   -h, --help         Show this help
   -v, --version      Show the version of Sumi
 

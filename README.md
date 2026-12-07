@@ -93,13 +93,11 @@ Choose **Sumi › Install 'sumi' Command in PATH…** (also in Telescope's `>` c
 sumi .                    # open the current folder (its Markdown files on the left)
 sumi notes/todo.md        # open a Markdown file (created if it does not exist)
 sumi -n .                 # open in a new window
-sumi -w COMMIT_EDITMSG    # wait until the window is closed
+sumi -w draft.md          # wait until the window is closed
 sumi config               # list the settings
 sumi config theme nord    # change a setting (a running Sumi picks it up at once)
 sumi config vim --reset   # restore the default
 ```
-
-To write Git commit messages in Sumi, run `git config --global core.editor "sumi -w"`.
 
 ## Where your notes are stored
 

@@ -115,7 +115,7 @@ App 側では `application(_:open:)` が `sumi://` の URL を受け取り、`Fi
   - 返さなかったときは、同じバンドル ID で、`bundleURL` を `realpath` で揃えたパスが組み込み元の Sumi.app と同じプロセスが1つも動いていなければ、終了したとみなす
 - App 側では、ウインドウが本当に閉じるとき（`NSWindow.willCloseNotification`）に、表示中のファイルを保存してから通知を送る。保存では、まずエディタがまだ送っていない入力を受け取り（`window.sumi.flush()` を評価する。入力は止まってから 200 ms 後に送られるため）、そのあとファイルに書く。`onDisappear` は使わない（ウインドウのタブを切り替えて隠れただけでも呼ばれるため）
 - フォルダ用ウインドウでも同じで、エディタの保存が終わってから通知を送る
-- 用途: `git config --global core.editor "sumi -w"`
+- Markdown 専用のため、拡張子のないファイルを渡す git のエディタ（`core.editor`）としては使えない。`-w` は、Markdown ファイルを書き終えるまで待つスクリプトなどに使う
 
 ### -n（新しいウインドウ）
 
