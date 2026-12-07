@@ -8,10 +8,20 @@ enum CLIProtocol {
     static let windowClosed = Notification.Name("local.sumi.Sumi.windowClosed")
     /// Posted by `sumi config` (object: the UserDefaults key) after it changes a setting.
     static let settingsChanged = Notification.Name("local.sumi.Sumi.settingsChanged")
-    /// Files listed in folder windows.
+    /// Sumi is Markdown-only: it opens, creates and lists only files with these extensions (any case).
     static let markdownExtensions: Set<String> = ["md", "markdown", "mdown"]
-    /// Files `sumi` creates when they do not exist yet.
-    static let creatableExtensions = markdownExtensions.union(["txt"])
+
+    /// Whether `path` is a Markdown file. The real file decides: an existing path is judged by its canonical
+    /// path (every link resolved), so a link named `a.md` to `notes.txt` is not Markdown. A path that does
+    /// not exist yet is judged by its own name.
+    static func isMarkdown(path: String) -> Bool {
+        hasMarkdownExtension(PathResolver.canonicalPath(path) ?? path)
+    }
+
+    /// Whether the name (the last part of `path`) has a Markdown extension. Looks only at the text.
+    static func hasMarkdownExtension(_ path: String) -> Bool {
+        markdownExtensions.contains((path as NSString).pathExtension.lowercased())
+    }
 
     struct OpenRequest: Equatable {
         let path: String

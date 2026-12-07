@@ -36,10 +36,12 @@ final class FileOpener {
         }
     }
 
-    /// `target.path` is canonical. Only regular files and folders are opened: `sumi://` links can come from
-    /// web pages, and reading a device or FIFO could block or never end. Anything else is skipped silently.
+    /// `target.path` is canonical. Only Markdown files and folders are opened: Sumi is Markdown-only,
+    /// `sumi://` links can come from web pages, and reading a device or FIFO could block or never end.
+    /// Anything else is skipped silently.
     private func open(_ target: WindowTarget) {
-        guard let kind = PathResolver.kind(ofCanonical: target.path), kind.isRegularFile || kind.isFolder else { return }
+        guard let kind = PathResolver.kind(ofCanonical: target.path) else { return }
+        guard kind.isFolder || (kind.isRegularFile && CLIProtocol.isMarkdown(path: target.path)) else { return }
         RecentItems.shared.add(target.url, isFolder: kind.isFolder)
         let request = Request(target: target, isFolder: kind.isFolder)
         if let handler { handler(request) } else { pending.append(request) }
@@ -50,7 +52,7 @@ final class FileOpener {
         panel.allowsMultipleSelection = true
         // Folders open in folder windows, like `sumi .`.
         panel.canChooseDirectories = true
-        panel.allowedContentTypes = ["md", "markdown", "mdown", "txt"].compactMap { UTType(filenameExtension: $0) } + [.folder]
+        panel.allowedContentTypes = ["md", "markdown", "mdown"].compactMap { UTType(filenameExtension: $0) } + [.folder]
         if panel.runModal() == .OK { open(panel.urls) }
     }
 }
@@ -118,7 +120,7 @@ struct FileNoteView: View {
                     .environment(app)
             } else if failed {
                 ContentUnavailableView("This file could not be opened", systemImage: "doc.questionmark",
-                                       description: Text("Sumi opens text files saved as UTF-8."))
+                                       description: Text("Sumi opens Markdown files saved as UTF-8."))
             } else {
                 Color.clear
             }

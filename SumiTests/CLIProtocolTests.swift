@@ -1,6 +1,15 @@
 import XCTest
 
 final class CLIProtocolTests: XCTestCase {
+    func testOnlyMarkdownExtensionsAreMarkdown() {
+        for path in ["/x/a.md", "/x/b.MARKDOWN", "/x/c.mdown", "/no/such/New.Md"] {
+            XCTAssertTrue(CLIProtocol.isMarkdown(path: path), path)
+        }
+        for path in ["/x/a.txt", "/x/b.json", "/x/md", "/x/c.md.png", "/no/such/new"] {
+            XCTAssertFalse(CLIProtocol.isMarkdown(path: path), path)
+        }
+    }
+
     func testRoundTripKeepsAwkwardPaths() throws {
         for path in ["/tmp/a b.md", "/Users/me/メモ/日記.md", "/x/#1 & 2=3+4?.md", "/x/100%.md"] {
             let url = try XCTUnwrap(CLIProtocol.openURL(path: path, instance: "main", wait: nil))

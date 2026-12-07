@@ -19,7 +19,8 @@ Options:
   -h, --help         Show this help
   -v, --version      Show the version of Sumi
 
-A Markdown or text file that does not exist yet is created.
+Only Markdown files (.md, .markdown, .mdown) are opened.
+One that does not exist yet is created.
 """
 
 final class Box<Value>: @unchecked Sendable {
@@ -253,6 +254,10 @@ func main() -> Never {
                     warn("not a file or folder: \(path)")
                     status = 1
                     continue
+                case .notMarkdown:
+                    warn("not a Markdown file: \(path)")
+                    status = 1
+                    continue
                 case .create, .missing:
                     warn("no such file or directory: \(path)")
                     status = 1
@@ -269,6 +274,10 @@ func main() -> Never {
             continue
         case .unsupported(let typed):
             warn("not a file or folder: \(typed)")
+            status = 1
+            continue
+        case .notMarkdown(let typed):
+            warn("not a Markdown file: \(typed)")
             status = 1
             continue
         }

@@ -3,10 +3,13 @@ import Foundation
 enum PathTarget: Equatable {
     case file(URL)
     case folder(URL)
-    /// Does not exist yet, but is a text file in an existing folder: `sumi` creates it.
+    /// Does not exist yet, but is a Markdown file in an existing folder: `sumi` creates it.
     case create(URL)
     /// Neither exists nor can be created; carries the argument as typed.
     case missing(String)
+    /// A file that is not Markdown (judged by its real file, or by its name when it does not exist yet),
+    /// which Sumi neither opens nor creates; carries the argument as typed.
+    case notMarkdown(String)
     /// Exists but is neither a regular file nor a folder (a device, FIFO or socket); carries the argument as typed.
     case unsupported(String)
 }
@@ -54,12 +57,17 @@ enum PathResolver {
             }
             if item.isFolder { return .folder(URL(fileURLWithPath: real, isDirectory: true)) }
             guard item.isRegularFile else { return .unsupported(argument) }
-            return namesFolder ? .missing(argument) : .file(URL(fileURLWithPath: real, isDirectory: false))
+            if namesFolder { return .missing(argument) }
+            guard CLIProtocol.hasMarkdownExtension(real) else { return .notMarkdown(argument) }
+            return .file(URL(fileURLWithPath: real, isDirectory: false))
         }
 
+        if namesFolder { return .missing(argument) }
         let name = (typed as NSString).lastPathComponent
-        guard !namesFolder, CLIProtocol.creatableExtensions.contains((name as NSString).pathExtension.lowercased()),
-              let parent = canonicalPath((typed as NSString).deletingLastPathComponent),
+        // A name with no extension is just missing; any other extension than Markdown is refused.
+        if (name as NSString).pathExtension.isEmpty { return .missing(argument) }
+        guard CLIProtocol.hasMarkdownExtension(name) else { return .notMarkdown(argument) }
+        guard let parent = canonicalPath((typed as NSString).deletingLastPathComponent),
               fm.fileExists(atPath: parent, isDirectory: &isFolder), isFolder.boolValue else {
             return .missing(argument)
         }

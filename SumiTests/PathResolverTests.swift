@@ -103,7 +103,26 @@ final class PathResolverTests: XCTestCase {
     func testMissingPaths() {
         XCTAssertEqual(PathResolver.resolve("nope/new.md", cwd: cwd), .missing("nope/new.md"))
         XCTAssertEqual(PathResolver.resolve("nofile", cwd: cwd), .missing("nofile"))
-        XCTAssertEqual(PathResolver.resolve("new.png", cwd: cwd), .missing("new.png"))
+    }
+
+    func testExistingFileThatIsNotMarkdown() throws {
+        try Data("{}".utf8).write(to: dir.appendingPathComponent("notes.json"))
+        XCTAssertEqual(PathResolver.resolve("notes.json", cwd: cwd), .notMarkdown("notes.json"))
+    }
+
+    func testNewFileThatIsNotMarkdown() {
+        XCTAssertEqual(PathResolver.resolve("new.txt", cwd: cwd), .notMarkdown("new.txt"))
+        XCTAssertEqual(PathResolver.resolve("new.png", cwd: cwd), .notMarkdown("new.png"))
+        // Whether or not its folder exists.
+        XCTAssertEqual(PathResolver.resolve("nope/new.txt", cwd: cwd), .notMarkdown("nope/new.txt"))
+    }
+
+    /// The real file decides, not the link's name.
+    func testLinkIsJudgedByItsTarget() throws {
+        try Data("text".utf8).write(to: dir.appendingPathComponent("real.txt"))
+        try FileManager.default.createSymbolicLink(at: dir.appendingPathComponent("link.md"),
+                                                   withDestinationURL: dir.appendingPathComponent("real.txt"))
+        XCTAssertEqual(PathResolver.resolve("link.md", cwd: cwd), .notMarkdown("link.md"))
     }
 
     func testDeviceIsUnsupported() {

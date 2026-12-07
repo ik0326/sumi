@@ -298,7 +298,7 @@
 "Markdown File" = "Markdown ファイル";
 "Show in Finder" = "Finder に表示";
 "This file could not be opened" = "このファイルは開けませんでした";
-"Sumi opens text files saved as UTF-8." = "Sumi で開けるのは、UTF-8 で保存されたテキストファイルです。";
+"Sumi opens Markdown files saved as UTF-8." = "Sumi で開けるのは、UTF-8 で保存された Markdown ファイルです。";
 "A new version is available" = "最新のバージョンがあります";
 "Version %@ — click to update" = "バージョン %@ — クリックでアップデート";
 "Check for Updates…" = "アップデートを確認…";

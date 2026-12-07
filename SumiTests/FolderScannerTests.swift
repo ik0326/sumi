@@ -74,11 +74,11 @@ final class FolderScannerTests: XCTestCase {
         try fm.createSymbolicLink(at: dir.appendingPathComponent("good.md"), withDestinationURL: dir.appendingPathComponent("real.md"))
         try fm.createSymbolicLink(at: dir.appendingPathComponent("folder.md"), withDestinationURL: dir.appendingPathComponent("target"))
         try fm.createSymbolicLink(at: dir.appendingPathComponent("dangling.md"), withDestinationURL: dir.appendingPathComponent("gone.md"))
-        // The link's own name decides, not its target's.
+        // The target decides, not the link's own name.
         try fm.createSymbolicLink(at: dir.appendingPathComponent("text.md"), withDestinationURL: dir.appendingPathComponent("notes.txt"))
         try fm.createSymbolicLink(at: dir.appendingPathComponent("plain"), withDestinationURL: dir.appendingPathComponent("real.md"))
         let scan = FolderScanner.scan(dir)
-        XCTAssertEqual(scan.nodes.map(\.name), ["target", "good.md", "real.md", "text.md"])
+        XCTAssertEqual(scan.nodes.map(\.name), ["target", "good.md", "plain", "real.md"])
     }
 
     func testPackagesAreSkipped() throws {

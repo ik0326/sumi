@@ -69,14 +69,15 @@ enum FolderScanner {
             for item in sorted {
                 let values = try? item.resourceValues(forKeys: Set(Self.keys))
                 if values?.isSymbolicLink == true {
-                    guard isMarkdown(item), Self.isRegularFile(following: item) else { continue }
+                    // The target decides, not the link's name: listed only when it leads to a Markdown file.
+                    guard Self.isRegularFile(following: item), CLIProtocol.isMarkdown(path: item.path) else { continue }
                 } else if values?.isDirectory == true {
                     if values?.isPackage != true, !skippedFolders.contains(item.lastPathComponent), !isHomeLibrary(item) {
                         subfolders.append(item)
                     }
                     continue
                 } else {
-                    guard values?.isRegularFile == true, isMarkdown(item) else { continue }
+                    guard values?.isRegularFile == true, CLIProtocol.hasMarkdownExtension(item.path) else { continue }
                 }
                 if scan.files.count >= limit {
                     scan.truncated = true
@@ -93,10 +94,6 @@ enum FolderScanner {
                 folders.append(FolderNode(url: subfolder, isFolder: true, children: inner))
             }
             return folders + files
-        }
-
-        private func isMarkdown(_ item: URL) -> Bool {
-            CLIProtocol.markdownExtensions.contains(item.pathExtension.lowercased())
         }
 
         private func isHomeLibrary(_ item: URL) -> Bool {
