@@ -1195,7 +1195,7 @@ final class LibraryStore {
     ## 7. More
 
     - **Quick Note**: start writing in a separate window. Change the key in Settings › General; it can also be called from other apps
-    - **Revision history**: `⌘J` › Revision History brings back earlier content
+    - **Revision history**: `⌘J` › Revision History shows what changed in each version and brings back earlier content
     - **iCloud sync**: turn it on in Settings › General to share notes with your other Macs
     - **Export**: Markdown / HTML / PDF (print) from `⌘J`
     - **Appearance**: themes and your own CSS in Settings › Appearance
@@ -1346,7 +1346,7 @@ final class LibraryStore {
     ## 7. そのほか
 
     - **クイックノート**：別ウインドウですぐ書き始めます。キーは設定 › 一般 で変更でき、他のアプリから呼び出すこともできます
-    - **変更履歴**：`⌘J` › 変更履歴 で以前の内容に戻せます
+    - **変更履歴**：`⌘J` › 変更履歴 で、版ごとの変更点を見たり、以前の内容に戻したりできます
     - **iCloud 同期**：設定 › 一般 でオンにすると、他の Mac と共有されます
     - **書き出し**：`⌘J` から Markdown / HTML / PDF（印刷）
     - **見た目**：設定 › 外観 でテーマと独自 CSS

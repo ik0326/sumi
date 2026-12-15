@@ -68,6 +68,8 @@ T = {
 "Settings…": "設定…", "Quit Sumi": "Sumi を終了", "Go to Left Pane": "左の欄へ移動", "Find in This Note": "このノートの中を検索",
 "Toggle Line Wrap": "行の折り返しを切り替え", "Toggle Line Numbers": "行番号を切り替え", "Toggle Readable Line Length": "読みやすい行の長さを切り替え",
 "Toggle Dark Mode": "ダークモードを切り替え", "Open File or Folder…": "ファイルやフォルダを開く…", "Find Notes and Files": "ノートとファイルを探す",
+"Changes": "変更点", "Compared with Now": "現在との比較", "Full Text": "全文", "Now": "現在", "No Changes": "変更はありません",
+"Title: %@ → %@": "タイトル: %@ → %@", "⋯ %d unchanged lines": "⋯ 変更のない %d 行",
 "Run a Command": "コマンドを実行", "Open First Note": "最初のノートを開く",
 "Space is the leader key: press it outside insert mode, in the preview or in the lists, and wait to see the keys.\nChange it with  let mapleader = \",\"  and its keys with  nnoremap <leader>x :cmd command-id<CR>  (<Nop> removes one).\nlet g:sumi_leader_defaults = 0  removes all the built-in keys.":
 "Space がリーダーキーです。挿入モード以外のエディタ、プレビュー、一覧で押して少し待つと、続くキーが出ます。\n変えるには  let mapleader = \",\"  、続くキーは  nnoremap <leader>x :cmd コマンドID<CR>  （<Nop> で外す）。\nlet g:sumi_leader_defaults = 0  で、最初から入っているキーをすべて外せます。",

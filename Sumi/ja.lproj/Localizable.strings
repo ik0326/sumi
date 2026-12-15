@@ -173,6 +173,13 @@
 "Toggle Dark Mode" = "ダークモードを切り替え";
 "Open File or Folder…" = "ファイルやフォルダを開く…";
 "Find Notes and Files" = "ノートとファイルを探す";
+"Changes" = "変更点";
+"Compared with Now" = "現在との比較";
+"Full Text" = "全文";
+"Now" = "現在";
+"No Changes" = "変更はありません";
+"Title: %@ → %@" = "タイトル: %@ → %@";
+"⋯ %d unchanged lines" = "⋯ 変更のない %d 行";
 "Run a Command" = "コマンドを実行";
 "Open First Note" = "最初のノートを開く";
 "Space is the leader key: press it outside insert mode, in the preview or in the lists, and wait to see the keys.\nChange it with  let mapleader = \",\"  and its keys with  nnoremap <leader>x :cmd command-id<CR>  (<Nop> removes one).\nlet g:sumi_leader_defaults = 0  removes all the built-in keys." = "Space がリーダーキーです。挿入モード以外のエディタ、プレビュー、一覧で押して少し待つと、続くキーが出ます。\n変えるには  let mapleader = \",\"  、続くキーは  nnoremap <leader>x :cmd コマンドID<CR>  （<Nop> で外す）。\nlet g:sumi_leader_defaults = 0  で、最初から入っているキーをすべて外せます。";
