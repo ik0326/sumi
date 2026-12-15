@@ -1136,7 +1136,7 @@ final class LibraryStore {
     | `f` `s` `b` | Files, search, moving between notes | `f n` new note, `s b` find in this note |
     | `n` | Note | `n m` move to a notebook, `n s c` mark as completed |
     | `m` `i` `t` | Markup, insert, table | `m b` bold, `i t` insert a table, `t r` add a row |
-    | `u` `w` | Display, windows | `u b` dark mode, `u w` line wrap, `w m` distraction free |
+    | `u` `w` | Display, windows | `u b` dark mode, `u w` line wrap, `u z` distraction free |
     | `c` `a` `q` | Formatting, AI, quit | `c f` format all tables, `a s` summarize |
 
     Change the keys in the vimrc.
@@ -1344,7 +1344,7 @@ final class LibraryStore {
     | `f` `s` `b` | ファイル、検索、ノートの移動 | `f n` 新規ノート、`s b` このノートの中を検索 |
     | `n` | ノート | `n m` ノートブックへ移動、`n s c` 完了にする |
     | `m` `i` `t` | 書式、挿入、表 | `m b` 太字、`i t` 表を挿入、`t r` 行を追加 |
-    | `u` `w` | 表示、ウインドウ | `u b` ダークモード、`u w` 行の折り返し、`w m` 集中モード |
+    | `u` `w` | 表示、ウインドウ | `u b` ダークモード、`u w` 行の折り返し、`u z` 集中モード |
     | `c` `a` `q` | 整形、AI、終了 | `c f` 表をすべて整形、`a s` 要約 |
 
     キーは vimrc で変えられます。

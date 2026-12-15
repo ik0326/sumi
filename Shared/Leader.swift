@@ -34,44 +34,44 @@ struct LeaderMap: Equatable, Sendable {
 
     /// LazyVim's keys, for what Sumi has too (a note or file is a buffer here). A key LazyVim uses for something else
     /// in one of its groups is left free, and what only Sumi has is in groups LazyVim does not use (n is a single key
-    /// there). `bd` closes a buffer in LazyVim, which is nothing here: it must not put a note in the Trash by habit.
+    /// there). A command has one key, or one more right after the leader when it is used all the time.
+    /// `bd` closes a buffer in LazyVim, which is nothing here: it must not put a note in the Trash by habit.
     static let defaults: [LeaderEntry] = table.map { keys, id in LeaderEntry(keys.map(String.init), .command(id)) }
         + [LeaderEntry(["s", "b"], .vim("/", remap: false), modes: "n")]
 
     private static let table: [(String, String)] = [
-        // Find files, buffers, grep, command history, explorer, scratch buffer, other buffer, split right, keymaps.
-        (" ", "core:show-telescope"), (",", "core:show-telescope"), ("/", "core:find-global"), (":", "core:telescope-commands"),
-        ("e", "view:toggle-sidebar"), ("E", "core:sidebar-focus"), (".", "application:quick-note"), ("`", "core:navigate-back"),
-        ("|", "view:toggle-side-by-side"), ("?", "core:telescope-commands"),
+        // Find files, grep, command history, explorer, scratch buffer, split right.
+        (" ", "core:show-telescope"), ("/", "core:find-global"), (":", "core:telescope-commands"),
+        ("e", "view:toggle-sidebar"), ("E", "core:sidebar-focus"), (".", "application:quick-note"),
+        ("|", "view:toggle-side-by-side"),
         // file/find: fp is projects, fc the config.
-        ("ff", "core:show-telescope"), ("fb", "core:show-telescope"), ("fr", "core:show-telescope"), ("fn", "core:new-note"),
-        ("fe", "view:toggle-sidebar"), ("fE", "core:sidebar-focus"), ("fp", "core:telescope-notebooks"),
+        ("ff", "core:show-telescope"), ("fn", "core:new-note"),
+        ("fp", "core:telescope-notebooks"),
         ("fc", "application:settings"), ("fo", "core:open-file"), ("fs", "core:save-note"),
         // buffer
-        ("bb", "core:navigate-back"), ("bf", "core:navigate-forward"), ("bj", "core:show-telescope"), ("bp", "core:pin-note-to-top"),
+        ("bb", "core:navigate-back"), ("bf", "core:navigate-forward"), ("bp", "core:pin-note-to-top"),
         // search: ss is symbols, su the undo tree.
         ("sg", "core:find-global"), ("sG", "core:find"), ("ss", "core:telescope-toc"), ("sk", "core:telescope-commands"),
-        ("sC", "core:telescope-commands"), ("su", "core:show-revisions"), ("s#", "core:telescope-tags"), ("sx", "core:clear-tag-filter"),
+        ("su", "core:show-revisions"), ("s#", "core:telescope-tags"), ("sx", "core:clear-tag-filter"),
         // windows
-        ("wh", "core:focus-left"), ("wl", "editor:focus-mde"), ("wv", "view:toggle-side-by-side"), ("wm", "view:toggle-distraction-free"),
-        // ui: um is render-markdown.
-        ("uz", "view:toggle-distraction-free"), ("uZ", "view:toggle-distraction-free"), ("uw", "view:toggle-line-wrap"),
-        ("ul", "view:toggle-line-numbers"), ("ub", "view:toggle-dark-mode"), ("um", "view:toggle-preview"),
+        ("wh", "core:focus-left"), ("wl", "editor:focus-mde"),
+        // ui: uz is zen mode.
+        ("uz", "view:toggle-distraction-free"), ("uw", "view:toggle-line-wrap"),
+        ("ul", "view:toggle-line-numbers"), ("ub", "view:toggle-dark-mode"),
         ("uW", "view:toggle-readable-width"), ("uo", "window:toggle-always-on-top"),
-        // code: cs is symbols.
-        ("cp", "view:toggle-preview"), ("cf", "table-editor:format-all"), ("ca", "ai:menu"), ("cr", "editor:focus-title"),
-        ("cs", "core:telescope-toc"),
+        // code
+        ("cp", "view:toggle-preview"), ("cf", "table-editor:format-all"), ("cr", "editor:focus-title"),
         // quit/session
         ("qq", "application:quit"),
-        // ai: as CopilotChat (aa chat, aq quick chat, ap prompts).
-        ("aa", "ai:ask"), ("aq", "ai:ask"), ("ap", "ai:menu"), ("as", "ai:summarize"), ("ak", "ai:keyPoints"), ("ai", "ai:improve"),
+        // ai: as CopilotChat (aa chat, ap prompts).
+        ("aa", "ai:ask"), ("ap", "ai:menu"), ("as", "ai:summarize"), ("ak", "ai:keyPoints"), ("ai", "ai:improve"),
         ("ag", "ai:proofread"), ("ah", "ai:shorter"), ("ac", "ai:continueWriting"), ("ae", "ai:translateEN"), ("aj", "ai:translateJA"),
         ("at", "ai:title"), ("a#", "ai:tags"),
         // Only Sumi's
-        ("nn", "core:new-note"), ("nT", "core:choose-template"), ("nq", "application:new-quick-note"), ("nb", "core:new-notebook"),
-        ("na", "core:show-editor-action-menu"), ("nr", "editor:focus-title"), ("nt", "editor:focus-tags"),
-        ("nm", "core:move-note"), ("np", "core:pin-note-to-top"), ("ny", "core:duplicate-note"),
-        ("nl", "editor:copy-link"), ("nh", "core:show-revisions"), ("nd", "core:delete-note"),
+        ("nT", "core:choose-template"), ("nq", "application:new-quick-note"), ("nb", "core:new-notebook"),
+        ("na", "core:show-editor-action-menu"), ("nt", "editor:focus-tags"),
+        ("nm", "core:move-note"), ("ny", "core:duplicate-note"),
+        ("nl", "editor:copy-link"), ("nd", "core:delete-note"),
         ("ne", "export-as-html:export"), ("nP", "export-print:print"),
         ("nsn", "editor:change-note-status-none"), ("nsa", "editor:change-note-status-active"),
         ("nsh", "editor:change-note-status-onhold"), ("nsc", "editor:change-note-status-completed"),
@@ -80,10 +80,10 @@ struct LeaderMap: Equatable, Sendable {
         ("mh", "core:toggle-inline-mark-tag"), ("ml", "core:insert-link"), ("mq", "core:toggle-blockquote"),
         ("mu", "core:toggle-bulleted-list"), ("mo", "core:toggle-numbered-list"), ("mt", "core:toggle-task-list"),
         ("m1", "core:toggle-heading-1"), ("m2", "core:toggle-heading-2"), ("m3", "core:toggle-heading-3"),
-        ("il", "core:insert-link"), ("ic", "core:insert-code-block"), ("it", "core:insert-table"),
+        ("ic", "core:insert-code-block"), ("it", "core:insert-table"),
         ("ir", "core:insert-horizontal-rule"), ("in", "core:insert-alert-note"), ("ip", "core:insert-alert-tip"),
         ("ii", "core:insert-alert-important"), ("iw", "core:insert-alert-warning"), ("ix", "core:insert-alert-caution"),
-        ("tf", "table-editor:format"), ("tF", "table-editor:format-all"), ("tr", "table-editor:insert-row"),
+        ("tf", "table-editor:format"), ("tr", "table-editor:insert-row"),
         ("tc", "table-editor:insert-column"), ("tR", "table-editor:delete-row"), ("tC", "table-editor:delete-column"),
         ("tj", "table-editor:move-row-down"), ("tk", "table-editor:move-row-up"), ("th", "table-editor:move-column-left"),
         ("tl", "table-editor:move-column-right"), ("tal", "table-editor:align-left"), ("tac", "table-editor:align-center"),

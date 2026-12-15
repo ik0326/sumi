@@ -9,7 +9,7 @@ A simple, native Markdown notes app for macOS — with Vim keybindings, on-devic
 ## Features
 
 - **Markdown editor with live preview** — side by side, preview only, or distraction free. Tables, task lists, code highlighting, math (KaTeX), Mermaid diagrams, alerts, footnotes and emoji.
-- **Vim keybindings** (optional) — motions, text objects, registers, macros, search and `:` commands, plus your own mappings in a vimrc. A leader key (`Space`) shows about 120 ready-made keys as you type, modelled on LazyVim; all of them can be changed. The input source switches back to ASCII when you return to normal mode.
+- **Vim keybindings** (optional) — motions, text objects, registers, macros, search and `:` commands, plus your own mappings in a vimrc. A leader key (`Space`) shows about 100 ready-made keys as you type, modelled on LazyVim; all of them can be changed. The input source switches back to ASCII when you return to normal mode.
 - **Organize** — nested notebooks, tags with colors, note status (Active, On Hold, Completed, Dropped), pinning, and multiple selection.
 - **Find anything** — `⌘K` opens Telescope to jump to notes, notebooks, tags, headings and commands. Search supports qualifiers such as `tag:work`, `status:active` and `"exact phrase"`.
 - **Note links and backlinks** — type `[[` to link to another note; linked notes show where they are referenced.

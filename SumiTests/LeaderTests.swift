@@ -70,4 +70,12 @@ final class LeaderTests: XCTestCase {
         let vimrc = "nmap H ^\nnmap <leader>a b\nnmap <Space>a b\nnmap <Space> <Nop>\nlet mapleader = ' '\nset wrap"
         XCTAssertEqual(LeaderMap(vimrc: vimrc).rest, "nmap H ^\nset wrap")
     }
+
+    func testACommandHasOneKeyOrOneMoreAfterTheLeader() {
+        var keys: [String: [[String]]] = [:]
+        for entry in LeaderMap.defaults { if case .command(let id) = entry.action { keys[id, default: []].append(entry.keys) } }
+        for (id, all) in keys where all.count > 1 {
+            XCTAssertEqual(all.map(\.count).sorted(), [1, 2], "\(id): \(all)")
+        }
+    }
 }
