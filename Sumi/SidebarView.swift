@@ -190,6 +190,7 @@ struct SidebarView: View {
           }
         }
         .focused($focused)
+        .onChange(of: focused) { app.sidebarHasFocus = focused }
         .onKeyPress(phases: [.down, .repeat]) { press in
             if app.handleLeader(press) { return .handled }
             if press.modifiers == .control, ["l", "\u{c}"].contains(press.key.character) {

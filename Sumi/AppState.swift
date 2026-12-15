@@ -136,8 +136,14 @@ final class AppState {
             file?.app.viewMode = viewMode
         }
     }
-    var sidebarVisible = true
-    var distractionFree = false
+    /// The keyboard must not stay in a part of the window that goes away: it moves to the part next to it.
+    var sidebarVisible = true {
+        didSet { if oldValue, !sidebarVisible, sidebarHasFocus { listFocusRequest += 1 } }
+    }
+    var distractionFree = false {
+        didSet { if distractionFree, !oldValue, !editing.editor.hasFocus { editing.editor.focus() } }
+    }
+    @ObservationIgnored var sidebarHasFocus = false
     /// Keeps this window above other apps' windows. Quick Note windows remember it for next time.
     var alwaysOnTop = false {
         didSet { if isQuickNote { UserDefaults.standard.set(alwaysOnTop, forKey: Self.quickNoteOnTopKey) } }
