@@ -63,6 +63,11 @@ T = {
 "Cannot open %@: not a file or folder": "%@ は開けません: ファイルでもフォルダでもありません",
 "Cannot use key “%@”": "キー「%@」は使えません", "“%@” needs a command id": "「%@」にコマンド ID が必要です",
 "keymap.json is not valid JSON": "keymap.json が正しい JSON ではありません",
+"snippets.json is not valid JSON": "snippets.json が正しい JSON ではありません",
+"“%@” needs a prefix": "「%@」に prefix が必要です", "“%@” needs a body": "「%@」に body が必要です",
+"Snippets": "スニペット", "%lld custom snippets": "%lld 件の独自のスニペット",
+"Text you insert from the / menu, or by its prefix in a code block. The format is that of VS Code snippets. Mermaid diagrams are built in. Changes apply when you come back to Sumi.":
+"/ メニューから、またはコードブロックの中で prefix を打って入れる定型文です。書き方は VS Code のスニペットと同じです。Mermaid の図は最初から入っています。変更は Sumi に戻ると反映されます。",
 "Press the keys…": "キーを押してください…",
 "Click, then press the shortcut you want. Esc cancels.": "クリックしてから、使いたいショートカットを押します。Esc で取り消し。",
 # Plugin API

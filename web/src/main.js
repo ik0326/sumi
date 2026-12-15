@@ -4,7 +4,7 @@ import { defaultKeymap, history, historyKeymap, indentMore, indentLess, selectLi
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { languages } from '@codemirror/language-data'
 import { syntaxHighlighting, HighlightStyle, indentUnit, bracketMatching } from '@codemirror/language'
-import { autocompletion, acceptCompletion } from '@codemirror/autocomplete'
+import { autocompletion, acceptCompletion, snippet, clearSnippet } from '@codemirror/autocomplete'
 import { tags as t, classHighlighter } from '@lezer/highlight'
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search'
 import { vim, Vim, getCM } from '@replit/codemirror-vim'
@@ -21,6 +21,7 @@ import 'katex/dist/katex.min.css'
 import './themes.css'
 import './style.css'
 import { hclDescription, hclHighlight } from './hcl.js'
+import { toTemplate, slashSnippets, fenceSnippets, mermaidKind, mermaidWords, mermaidSymbols, mermaidDiagrams } from './snippets.js'
 
 hljs.registerLanguage('hcl', hclHighlight)
 const codeLanguages = [...languages, hclDescription]
@@ -457,19 +458,28 @@ function put(v, from, to, text, cursor) {
 function slashSource(ctx) {
   const line = ctx.state.doc.lineAt(ctx.pos)
   const before = line.text.slice(0, ctx.pos - line.from)
-  const m = before.match(/^(\s*)\/([\w ]*)$/)
+  const m = before.match(/^(\s*)\/([\p{L}\p{N}_ -]*)$/u)
   if (!m) return null
+  const items = SLASH.map(([name, detail, apply]) => ({
+    label: '/' + name.toLowerCase(),
+    displayLabel: name,
+    detail,
+    apply: (v, _c, from, to) => apply(v, from, to),
+  }))
+  // Found by its prefix and by its name.
+  for (const s of slashSnippets(opts.snippets || [], opts.lang === 'ja')) {
+    items.push({ label: '/' + (s.prefix + ' ' + s.name).toLowerCase(), displayLabel: s.name, detail: s.prefix, apply: applySnippet(s.body) })
+  }
   return {
     from: line.from + m[1].length,
-    validFor: /^\/[\w ]*$/,
-    options: SLASH.map(([name, detail, apply], i) => ({
-      label: '/' + name.toLowerCase(),
-      displayLabel: name,
-      detail,
-      boost: -i,
-      apply: (v, _c, from, to) => apply(v, from, to),
-    })),
+    validFor: /^\/[\p{L}\p{N}_ -]*$/u,
+    options: items.map((item, i) => ({ ...item, boost: -i })),
   }
+}
+
+/** Puts a snippet in; its body is expanded now, so dates are current. */
+function applySnippet(body) {
+  return (v, completion, from, to) => snippet(toTemplate(body))(v, completion, from, to)
 }
 
 // ---------- [[ note links ----------
@@ -619,10 +629,25 @@ function codeWords(state, skipFrom, skipTo) {
 async function codeSource(ctx) {
   const fence = fenceAt(ctx.state, ctx.pos)
   if (!fence) return null
+  const diagram = fence.lang === 'mermaid' ? mermaidAt(ctx.state, fence, ctx.pos) : null
+  if (diagram) {
+    const before = ctx.state.doc.lineAt(ctx.pos)
+    const found = mermaidSymbols(diagram.kind, before.text.slice(0, ctx.pos - before.from))
+    if (found) return { from: ctx.pos - found.length, options: found.options.map((label) => ({ label, type: 'keyword' })), filter: false }
+  }
   const word = ctx.matchBefore(/[A-Za-z_$@#][\w$-]*/)
   if (!word || (word.to - word.from < 2 && !ctx.explicit)) return null
   const options = [], seen = new Set()
   const push = (o) => { if (!seen.has(o.label)) { seen.add(o.label); options.push(o) } }
+  const snippets = fenceSnippets(opts.snippets || [], fence.lang, !!diagram && diagram.first && !diagram.below, opts.lang === 'ja')
+  for (const s of snippets) push({ label: s.prefix, detail: s.detail, boost: 2, apply: applySnippet(s.body) })
+  if (diagram) {
+    const typed = ctx.state.sliceDoc(word.from, word.to)
+    const words = diagram.first ? mermaidDiagrams.map((d) => d.prefix) : mermaidWords(diagram.kind, typed)
+    // A whole keyword is typed: no list, so that Return starts a new line.
+    if (!words.length && diagram.kind && !ctx.explicit && !snippets.some((s) => s.prefix.startsWith(typed))) return null
+    for (const label of words) push({ label, type: 'keyword', boost: 1 })
+  }
   // What the language itself offers (snippets, local names, properties) comes first.
   for (const source of ctx.state.languageDataAt('autocomplete', ctx.pos)) {
     if (typeof source !== 'function') continue
@@ -639,7 +664,28 @@ async function codeSource(ctx) {
   const end = ctx.state.doc.lineAt(ctx.pos)
   const after = /^[\w$]*/.exec(end.text.slice(ctx.pos - end.from))[0].length
   for (const label of codeWords(ctx.state, word.from, ctx.pos + after)) push({ label, type: 'text', boost: -2 })
-  return options.length ? { from: word.from, options, validFor: /^[\w$@#-]*$/ } : null
+  // Mermaid is asked again at each letter: what fits depends on the whole word.
+  return options.length ? { from: word.from, options, validFor: diagram ? undefined : /^[\w$@#-]*$/ } : null
+}
+
+/** Where the cursor is in a Mermaid block: the diagram's `kind`, whether this is its `first` line, and whether text follows `below`. */
+function mermaidAt(state, fence, pos) {
+  const doc = state.doc, cur = doc.lineAt(pos).number
+  const above = []
+  for (let n = fence.line + 1; n < cur; n++) above.push(doc.line(n).text)
+  const kind = mermaidKind(above)
+  let below = false
+  if (kind === undefined) {
+    let text = false
+    for (let n = cur + 1; n <= doc.lines; n++) {
+      const s = doc.line(n).text.trim()
+      const end = /^(`{3,}|~{3,})\s*(\S*)/.exec(s)
+      // An opening fence, or no fence at all: this block is not closed yet, and the text below is not its own.
+      if (end) { below = text && !end[2]; break }
+      if (s) text = true
+    }
+  }
+  return { kind, first: kind === undefined, below }
 }
 
 // ---------- Floating toolbar (shown while text is selected) ----------
@@ -831,6 +877,7 @@ function extensions(readOnly) {
     highlightSelectionMatches(),
     indentUnit.of('    '),
     EditorState.tabSize.of(4),
+    EditorState.allowMultipleSelections.of(true), // a snippet field that is used twice is typed in both places
     tbC.of(opts.toolbar ? selToolbar : []),
     autocompletion({ override: [prose(slashSource), prose(linkSource), langSource, prose(emojiSource), codeSource], icons: false }),
     ghostField,
@@ -928,6 +975,7 @@ function attachVim() {
   if (!cm) return
   cm.on('vim-mode-change', (e) => {
     vimState = e.mode
+    if (e.mode !== 'insert') setTimeout(() => clearSnippet(view)) // Tab is for snippet fields only while typing
     setModeLabel(e.mode, e.subMode)
     post({ type: 'vimMode', mode: e.mode })
   })
@@ -1069,7 +1117,8 @@ function loadMermaid() {
       el.src = 'mermaid.min.js'
       el.onload = () => {
         const dark = opts.scheme === 'dark' || (opts.scheme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-        window.mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: dark ? 'dark' : 'default' })
+        // Errors are shown in the diagram's place; Mermaid's own error picture would pile up below the editor and push it away.
+        window.mermaid.initialize({ startOnLoad: false, suppressErrorRendering: true, securityLevel: 'strict', theme: dark ? 'dark' : 'default' })
         resolve(window.mermaid)
       }
       el.onerror = reject
@@ -1085,14 +1134,19 @@ function renderMermaid(pre, src) {
   pre.replaceWith(box)
   if (mermaidCache.has(src)) { box.innerHTML = mermaidCache.get(src); return }
   box.textContent = T('Rendering diagram…')
+  const id = 'mmd' + (++mermaidSeq)
   loadMermaid()
-    .then((m) => m.render('mmd' + (++mermaidSeq), src))
+    .then((m) => m.render(id, src))
     .then(({ svg }) => {
       if (mermaidCache.size > 40) mermaidCache.clear()
       mermaidCache.set(src, svg)
       if (box.isConnected) box.innerHTML = svg
     })
-    .catch((err) => { box.className = 'mermaid-box error'; box.textContent = String(err && err.message || err) })
+    .catch((err) => {
+      document.getElementById('d' + id)?.remove() // what Mermaid drew in, should it be left behind
+      box.className = 'mermaid-box error'
+      box.textContent = String(err && err.message || err)
+    })
 }
 
 const previewHooks = []

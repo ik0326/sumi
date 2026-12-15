@@ -215,6 +215,18 @@ struct SettingsView: View {
                     NSPasteboard.general.setString(all.map { "\($0.id)\t\($0.title)" }.joined(separator: "\n"), forType: .string)
                 }
             }
+            Section("Snippets") {
+                HStack {
+                    Text("snippets.json")
+                    Spacer()
+                    Text("\(custom.snippets.count) custom snippets").foregroundStyle(.secondary)
+                    Button("Open") { custom.openSnippets() }
+                }
+                hint("Text you insert from the / menu, or by its prefix in a code block. The format is that of VS Code snippets. Mermaid diagrams are built in. Changes apply when you come back to Sumi.")
+                ForEach(custom.snippetProblems, id: \.self) { p in
+                    Label(p, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                }
+            }
             Section("Vim") {
                 hint("Vim mappings (map, nmap, imap…) are set in vimrc on the Editor tab.")
             }

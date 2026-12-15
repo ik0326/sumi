@@ -20,7 +20,7 @@
 - **iCloud 同期** — ノートを iCloud Drive に置いて、複数の Mac で共有できます。
 - **変更履歴**、**テンプレート**、どのアプリからでも呼び出せる**クイックノート**、ファイルの添付、Markdown / HTML / PDF への書き出し。
 - **テーマ** — ライトとダークを備えた 11 種類。ウインドウ全体に適用されます（Solarized、Nord、Gruvbox、Dracula、Tokyo Night、Catppuccin、One、Rosé Pine、GitHub、Sepia、標準）。
-- **カスタマイズ** — 独自の CSS、キーの割り当て（`keymap.json`）、JavaScript のプラグイン。
+- **カスタマイズ** — 独自の CSS、キーの割り当て（`keymap.json`）、スニペット（`snippets.json`、VS Code と同じ形式）、JavaScript のプラグイン。
 - **アプリ内アップデート** — 新しいバージョンが出るとアプリ内でお知らせし、そのまま更新できます。更新は署名付きで、検証してから適用します（Sparkle）。
 - 画面の言語は**日本語と英語**から選べます。
 

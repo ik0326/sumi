@@ -119,9 +119,10 @@ struct EditorOptions: Equatable {
     var customCSS = ""
     var aiComplete = false
     var aiAvailable = false
+    var snippets: [Snippet] = []
 
     var json: [String: Any] {
         ["vim": vim, "lineNumbers": lineNumbers, "lineWrap": lineWrap, "fontSize": fontSize, "vimrc": vimrc,
-         "clipboard": clipboard, "toolbar": toolbar, "readable": readable, "theme": theme, "customCSS": customCSS, "aiComplete": aiComplete, "ai": aiAvailable, "lang": AppLanguage.isJapanese ? "ja" : "en"]
+         "clipboard": clipboard, "toolbar": toolbar, "readable": readable, "theme": theme, "customCSS": customCSS, "aiComplete": aiComplete, "ai": aiAvailable, "snippets": snippets.map(\.json), "lang": AppLanguage.isJapanese ? "ja" : "en"]
     }
 }
