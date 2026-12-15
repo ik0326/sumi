@@ -230,6 +230,9 @@ struct AIPanelView: View {
     @State private var tagDraft = ""
     @FocusState private var tagFocus: SuggestedTagsView.Field?
 
+    /// Tags and titles are a few words: their panel is only as big as they need.
+    private var isShort: Bool { request.action == .tags || request.action == .title }
+
     private var editingTag: Bool { tagFocus != nil && tagFocus != .list }
 
     private var chosenTags: [String] {
@@ -280,7 +283,7 @@ struct AIPanelView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
                 }
-                .frame(maxHeight: .infinity)
+                .frame(minHeight: isShort ? 56 : nil, maxHeight: isShort ? 56 : .infinity)
                 .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
             }
 
@@ -290,16 +293,19 @@ struct AIPanelView: View {
                 // While a tag is being typed, Esc and Return belong to its field.
                 Button("Close") { close() }.keyboardShortcut(editingTag ? nil : .cancelAction)
                 Button("Try Again") { start() }.disabled(runner.running || (request.action == .ask && question.isEmpty))
-                Button("Copy") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(tags == nil ? result : chosenTags.joined(separator: ", "), forType: .string)
+                if request.action != .tags {
+                    Button("Copy") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(result, forType: .string)
+                    }
+                    .disabled(result.isEmpty)
                 }
-                .disabled(tags == nil ? result.isEmpty : chosenTags.isEmpty)
                 applyButtons
             }
         }
         .padding(16)
-        .frame(width: 620, height: 460)
+        .frame(width: request.action == .tags ? 460 : isShort ? 580 : 620, height: isShort ? nil : 460)
+        .fixedSize(horizontal: false, vertical: isShort)
         .onAppear {
             if request.action == .ask { questionFocused = true } else { start() }
         }

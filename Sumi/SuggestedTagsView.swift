@@ -16,6 +16,7 @@ struct SuggestedTagsView: View {
 
     @Environment(LibraryStore.self) private var store
     @State private var index = 0
+    private static let rowHeight = 28.0
 
     private func isNew(_ name: String) -> Bool {
         let name = name.trimmingCharacters(in: .whitespaces)
@@ -26,18 +27,18 @@ struct SuggestedTagsView: View {
         VStack(alignment: .leading, spacing: 8) {
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 0) {
                         if tags.isEmpty {
-                            Text("No new tags were suggested.").foregroundStyle(.secondary).padding(8)
+                            Text("No new tags were suggested.").foregroundStyle(.secondary).padding(.horizontal, 8).frame(height: Self.rowHeight)
                         }
                         ForEach($tags) { $tag in row($tag).id(tag.id) }
                     }
-                    .padding(8)
+                    .padding(6)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .onChange(of: index) { if tags.indices.contains(index) { proxy.scrollTo(tags[index].id) } }
             }
-            .frame(maxHeight: .infinity)
+            .frame(height: min(Double(max(tags.count, 1)) * Self.rowHeight + 12, 240))
             .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
             .focusable()
             .focusEffectDisabled()
@@ -86,7 +87,7 @@ struct SuggestedTagsView: View {
             }
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 5)
+        .frame(height: Self.rowHeight)
         .background(i == index && focus == .list ? Color.accentColor.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 6))
         .onChange(of: focus) { if focus == .name(tag.wrappedValue.id), let i { index = i } }
     }
