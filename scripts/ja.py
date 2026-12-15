@@ -132,6 +132,7 @@ T = {
 "Notes": "ノート", "Show completed and dropped notes in lists": "完了・中止したノートを一覧に表示",
 "Font size: %lld pt": "文字サイズ: %lld pt", "Show line numbers": "行番号を表示", "Wrap long lines": "長い行を折り返す",
 "Limit line length to a readable width": "1 行の長さを読みやすい幅に抑える",
+"Show editing toolbar while the cursor is in a table": "カーソルが表の中にあるときに編集ツールバーを表示",
 "Show formatting toolbar when text is selected": "文字を選択したときに書式ツールバーを表示",
 "Vim": "Vim", "Enable Vim keybindings": "Vim キーバインドを使う",
 "Switch to ASCII input when returning to normal mode": "ノーマルモードに戻ったら英数入力に切り替える",

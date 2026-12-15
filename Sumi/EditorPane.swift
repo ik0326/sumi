@@ -12,6 +12,7 @@ struct EditorPane: View {
     @AppStorage("imeSwitch") private var imeSwitch = true
     @AppStorage("vimClipboard") private var vimClipboard = true
     @AppStorage("selectionToolbar") private var selectionToolbar = true
+    @AppStorage("tableToolbar") private var tableToolbar = false
     @AppStorage("readableWidth") private var readableWidth = false
     @AppStorage("editorTheme") private var editorTheme = "default"
     @AppStorage("aiInlineCompletion") private var aiInlineCompletion = false
@@ -54,7 +55,7 @@ struct EditorPane: View {
                 mode: app.viewMode,
                 options: EditorOptions(vim: vimEnabled, lineNumbers: lineNumbers, lineWrap: lineWrap,
                                        fontSize: fontSize, vimrc: leader.rest, imeSwitch: imeSwitch,
-                                       clipboard: vimClipboard, toolbar: selectionToolbar, readable: readableWidth,
+                                       clipboard: vimClipboard, toolbar: selectionToolbar, tableToolbar: tableToolbar, readable: readableWidth,
                                        theme: editorTheme, customCSS: Customization.shared.customCSS,
                                        aiComplete: aiInlineCompletion && AIRunner.unavailableReason == nil,
                                        aiAvailable: AIRunner.unavailableReason == nil,

@@ -15,7 +15,7 @@ A simple, native Markdown notes app for macOS — with Vim keybindings, on-devic
 - **Note links and backlinks** — type `[[` to link to another note; linked notes show where they are referenced.
 - **Code blocks** — syntax highlighting for about 190 languages (including HCL / Terraform) and completion of keywords, snippets and names used in the note.
 - **Folders of Markdown files** — open a folder with `⌘O`, by dropping it on Sumi's Dock icon or with `sumi .`, and it stays under Folders in the sidebar. Its Markdown files are listed in the middle and edited in place, without being added to the library. Opening a `.md` file from Finder, `⌘O` or `sumi file.md` adds its folder and opens the file.
-- **Table editing** — `Tab` moves between cells and formats the table; a toolbar adds, moves and aligns rows and columns.
+- **Table editing** — `Tab` moves between cells and formats the table; the menu or `Space t` (Vim) adds, moves and aligns rows and columns.
 - **On-device AI** — summarize, improve, proofread, translate, suggest titles and tags, ask questions about a note, and optional suggestions while typing. Uses Apple Intelligence, so note text stays on your Mac.
 - **iCloud sync** — keep notes in iCloud Drive and share them between your Macs.
 - **Revision history**, **templates**, **Quick Note** window with a global shortcut, attachments, and export to Markdown, HTML and PDF.

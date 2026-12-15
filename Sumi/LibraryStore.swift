@@ -1108,7 +1108,7 @@ final class LibraryStore {
 
     ### Tables
 
-    Press `Tab` in a cell to move to the next one; the table is formatted for you. When the cursor is in a table, a toolbar for adding and moving rows and columns appears.
+    Press `Tab` in a cell to move to the next one; the table is formatted for you. The Format menu adds, moves and aligns rows and columns; with Vim keys, so does `Space t`.
 
     | Feature | Key | Notes |
     | :--- | :---: | ---: |
@@ -1259,7 +1259,7 @@ final class LibraryStore {
 
     ### 表
 
-    セルの中で `Tab` を押すと次のセルへ進み、表が自動で整形されます。カーソルが表にあると、行・列の追加や移動のツールバーが出ます。
+    セルの中で `Tab` を押すと次のセルへ進み、表が自動で整形されます。行・列の追加、移動、揃えはメニューの「フォーマット」から。Vim キーバインドなら `Space t` でもできます。
 
     | 機能 | キー | メモ |
     | :--- | :---: | ---: |

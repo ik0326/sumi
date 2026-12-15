@@ -28,6 +28,7 @@ struct SettingsView: View {
     @AppStorage("quickNoteHotkey") private var quickNoteHotkey = false
     @AppStorage("quickNoteKey") private var quickNoteKey = KeyCombo.quickNoteDefault
     @AppStorage("selectionToolbar") private var selectionToolbar = true
+    @AppStorage("tableToolbar") private var tableToolbar = false
     @AppStorage("readableWidth") private var readableWidth = false
     @AppStorage("appTheme") private var appTheme = "system"
     @AppStorage("editorTheme") private var editorTheme = "default"
@@ -144,6 +145,7 @@ struct SettingsView: View {
                 Toggle("Wrap long lines", isOn: $lineWrap)
                 Toggle("Limit line length to a readable width", isOn: $readableWidth)
                 Toggle("Show formatting toolbar when text is selected", isOn: $selectionToolbar)
+                Toggle("Show editing toolbar while the cursor is in a table", isOn: $tableToolbar)
             }
             Section("Vim") {
                 Toggle("Enable Vim keybindings", isOn: $vimEnabled)

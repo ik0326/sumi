@@ -71,7 +71,7 @@ const elCount = $('count')
 const elMessage = $('message')
 
 // ---------- State ----------
-let opts = { vim: false, lineNumbers: false, lineWrap: true, fontSize: 14, vimrc: '', clipboard: true, toolbar: true, readable: false }
+let opts = { vim: false, lineNumbers: false, lineWrap: true, fontSize: 14, vimrc: '', clipboard: true, toolbar: true, tableToolbar: false, readable: false }
 let current = null // { id, readOnly }
 let mode = 'edit'
 let vimState = 'normal'
@@ -739,10 +739,11 @@ function selectionTip(state) {
   if (state.readOnly) return null
   const r = state.selection.main
   if (!r.empty) {
+    if (!opts.toolbar) return null
     return { kind: 'sel', pos: Math.min(r.from, r.to), above: true, create: () => ({ dom: makeBar(opts.ai ? TOOLBAR : TOOLBAR.filter((b) => b[2] !== 'ai:menu')) }) }
   }
   const line = state.doc.lineAt(r.head)
-  if (isTableLine(line.text)) {
+  if (opts.tableToolbar && isTableLine(line.text)) {
     return { kind: 'table', pos: line.from, above: true, create: () => ({ dom: makeBar(TABLE_BAR) }) }
   }
   return null
@@ -880,7 +881,7 @@ function extensions(readOnly) {
     indentUnit.of('    '),
     EditorState.tabSize.of(4),
     EditorState.allowMultipleSelections.of(true), // a snippet field that is used twice is typed in both places
-    tbC.of(opts.toolbar ? selToolbar : []),
+    tbC.of(opts.toolbar || opts.tableToolbar ? selToolbar : []),
     autocompletion({ override: [prose(slashSource), prose(linkSource), langSource, prose(emojiSource), codeSource], icons: false }),
     ghostField,
     ghostKeys,
@@ -1500,7 +1501,7 @@ window.sumi = {
         vimC.reconfigure(opts.vim ? vim() : []),
         numC.reconfigure(opts.lineNumbers ? lineNumbers() : []),
         wrapC.reconfigure(opts.lineWrap ? EditorView.lineWrapping : []),
-        tbC.reconfigure(opts.toolbar ? selToolbar : []),
+        tbC.reconfigure(opts.toolbar || opts.tableToolbar ? selToolbar : []),
       ],
     })
     applyVimrc(opts.vimrc)

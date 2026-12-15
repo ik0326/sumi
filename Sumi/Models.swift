@@ -114,6 +114,7 @@ struct EditorOptions: Equatable {
     var imeSwitch: Bool
     var clipboard: Bool
     var toolbar: Bool
+    var tableToolbar: Bool
     var readable: Bool
     var theme = "default"
     var customCSS = ""
@@ -125,6 +126,6 @@ struct EditorOptions: Equatable {
 
     @MainActor var json: [String: Any] {
         ["vim": vim, "lineNumbers": lineNumbers, "lineWrap": lineWrap, "fontSize": fontSize, "vimrc": vimrc,
-         "clipboard": clipboard, "toolbar": toolbar, "readable": readable, "theme": theme, "customCSS": customCSS, "aiComplete": aiComplete, "ai": aiAvailable, "snippets": snippets.map(\.json), "leader": leader.json(isFile: isFile) ?? NSNull(), "lang": AppLanguage.isJapanese ? "ja" : "en"]
+         "clipboard": clipboard, "toolbar": toolbar, "tableToolbar": tableToolbar, "readable": readable, "theme": theme, "customCSS": customCSS, "aiComplete": aiComplete, "ai": aiAvailable, "snippets": snippets.map(\.json), "leader": leader.json(isFile: isFile) ?? NSNull(), "lang": AppLanguage.isJapanese ? "ja" : "en"]
     }
 }
