@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "scripts": {
     "build": "esbuild src/main.js --bundle --minify --format=iife --target=safari17 --loader:.woff2=dataurl --loader:.woff=empty --loader:.ttf=empty --outfile=../Sumi/Resources/editor/editor.js && cp node_modules/mermaid/dist/mermaid.min.js ../Sumi/Resources/editor/mermaid.min.js",
+    "test": "node --test",
     "notices": "python3 scripts/notices.py",
     "themes": "python3 scripts/themes.py"
   },

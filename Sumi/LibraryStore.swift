@@ -1160,6 +1160,7 @@ final class LibraryStore {
     - **Export**: Markdown / HTML / PDF (print) from `⌘J`
     - **Appearance**: themes and your own CSS in Settings › Appearance
     - **Key bindings**: keymap.json in Settings › Keys
+    - **Snippets**: snippets.json in Settings › Keys. They are in the `/` menu and in code blocks; Mermaid diagrams are built in
     - **Plugins**: Settings › Plugins has a guide and an example you can add with one click
 
     > [!NOTE]
@@ -1309,6 +1310,7 @@ final class LibraryStore {
     - **書き出し**：`⌘J` から Markdown / HTML / PDF（印刷）
     - **見た目**：設定 › 外観 でテーマと独自 CSS
     - **キーの変更**：設定 › キー の keymap.json
+    - **スニペット**：設定 › キー の snippets.json。`/` メニューとコードブロックで使えます。Mermaid の図は最初から入っています
     - **プラグイン**：設定 › プラグイン に書き方と、ワンクリックで追加できる例があります
 
     > [!NOTE]

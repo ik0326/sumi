@@ -121,6 +121,8 @@ final class Customization {
 
     private(set) var keymap: [KeyCombo: String] = [:]
     private(set) var keymapProblems: [String] = []
+    private(set) var snippets: [Snippet] = []
+    private(set) var snippetProblems: [String] = []
     private(set) var customCSS = ""
     private(set) var plugins: [(name: String, code: String)] = []
     /// Bumped when the plugin files change, so editors reload.
@@ -134,6 +136,7 @@ final class Customization {
 
     static var dir: URL { LibraryStore.localRoot }
     var keymapFile: URL { Self.dir.appendingPathComponent("keymap.json") }
+    var snippetsFile: URL { Self.dir.appendingPathComponent("snippets.json") }
     var stylesFile: URL { Self.dir.appendingPathComponent("styles.css") }
     var pluginsDir: URL { Self.dir.appendingPathComponent("plugins", isDirectory: true) }
 
@@ -169,6 +172,20 @@ final class Customization {
         if map != keymap { keymap = map }
         if problems != keymapProblems { keymapProblems = problems.sorted() }
 
+        // A file that cannot be read as text is not valid JSON either.
+        let snippetText = FileManager.default.fileExists(atPath: snippetsFile.path)
+            ? (try? String(contentsOf: snippetsFile, encoding: .utf8)) ?? "?" : ""
+        let parsed = SnippetFile.parse(snippetText)
+        if parsed.snippets != snippets { snippets = parsed.snippets }
+        let wrong = parsed.problems.map { problem -> String in
+            switch problem {
+            case .invalidJSON: L("snippets.json is not valid JSON")
+            case .noPrefix(let name): String(format: L("“%@” needs a prefix"), name)
+            case .noBody(let name): String(format: L("“%@” needs a body"), name)
+            }
+        }
+        if wrong != snippetProblems { snippetProblems = wrong }
+
         let css = (try? String(contentsOf: stylesFile, encoding: .utf8)) ?? ""
         if css != customCSS { customCSS = css }
 
@@ -193,6 +210,39 @@ final class Customization {
             reload()
         }
         NSWorkspace.shared.open(keymapFile)
+    }
+
+    func openSnippets() {
+        if !FileManager.default.fileExists(atPath: snippetsFile.path) {
+            let sample = AppLanguage.isJapanese ? #"""
+            {
+              // エディタで使うスニペット。保存して Sumi に戻ると反映されます。
+              // "scope": なし、または "markdown" なら / メニュー。"mermaid" などの言語名なら、そのコードブロックの補完に出ます。
+              // "body": $1 $2 … は Tab で移る入力位置、${1:文字} は初期値つき、$0 は最後にカーソルを置く位置です。
+              "会議メモ": {
+                "prefix": "mtg",
+                "body": ["## ${1:議題}", "", "- 決定: $2", "- 次: $0"],
+                "description": "会議の見出しと箇条書き"
+              }
+            }
+
+            """# : #"""
+            {
+              // Snippets for the editor. Saved changes apply when you return to Sumi.
+              // "scope": none or "markdown" is the / menu; a language such as "mermaid" is completion in its code blocks.
+              // "body": $1 $2 … are the places Tab moves to, ${1:text} has a default, $0 is where the cursor ends.
+              "Meeting notes": {
+                "prefix": "mtg",
+                "body": ["## ${1:Topic}", "", "- Decided: $2", "- Next: $0"],
+                "description": "Heading and bullets for a meeting"
+              }
+            }
+
+            """#
+            try? sample.write(to: snippetsFile, atomically: true, encoding: .utf8)
+            reload()
+        }
+        NSWorkspace.shared.open(snippetsFile)
     }
 
     func openStyles() {
