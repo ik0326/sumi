@@ -181,7 +181,7 @@ struct EditorPane: View {
             .disabled(note.trashed)
             .onSubmit { app.editor.focus() }
 
-            HStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
                 Menu {
                     Button("No Notebook") { store.update(note.id, touch: false) { $0.bookId = nil } }
                     Divider()

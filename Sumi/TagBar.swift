@@ -14,6 +14,45 @@ struct TagChip: View {
     }
 }
 
+/// Lays its items out in a row that goes on in further lines when it is full.
+struct FlowRow: Layout {
+    var spacing = 6.0
+
+    private func place(_ items: Subviews, width: Double) -> (frames: [CGRect], size: CGSize) {
+        var frames: [CGRect] = [], x = 0.0, y = 0.0, lineHeight = 0.0, widest = 0.0, lineStart = 0
+        func centerLine() {
+            for i in lineStart..<frames.count { frames[i].origin.y = y + (lineHeight - frames[i].height) / 2 }
+        }
+        for item in items {
+            var size = item.sizeThatFits(.unspecified)
+            if size.width > width { size = item.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+            if x > 0, x + size.width > width {
+                centerLine()
+                y += lineHeight + spacing
+                x = 0
+                lineHeight = 0
+                lineStart = frames.count
+            }
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            x += size.width + spacing
+            widest = max(widest, x - spacing)
+            lineHeight = max(lineHeight, size.height)
+        }
+        centerLine()
+        return (frames, CGSize(width: widest, height: y + lineHeight))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        place(subviews, width: proposal.width ?? .infinity).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (item, frame) in zip(subviews, place(subviews, width: bounds.width + 0.5).frames) {
+            item.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+}
+
 /// The note's tags plus the "Add Tags" field with suggestions.
 struct TagBar: View {
     let note: Note
@@ -62,12 +101,10 @@ struct TagBar: View {
         let list = focused ? suggestions : []
         let selected = min(index, max(list.count - 1, 0))
 
-        HStack(spacing: 6) {
+        // Wraps when there are many tags. (Measuring alternatives here with ViewThatFits made every note switch slow.)
+        FlowRow(spacing: 6) {
             Image(systemName: "tag").foregroundStyle(.secondary)
-            if !tags.isEmpty {
-                // A plain row: measuring alternatives here (ViewThatFits) made every note switch slow.
-                chips(tags)
-            }
+            chips(tags)
             TextField("Add Tags", text: $draft)
                 .textFieldStyle(.plain)
                 .frame(width: 130)
@@ -124,33 +161,31 @@ struct TagBar: View {
     }
 
     private func chips(_ tags: [Tag]) -> some View {
-        HStack(spacing: 6) {
-            ForEach(tags) { tag in
-                HStack(spacing: 3) {
-                    Text(tag.name).lineLimit(1)
-                    Button {
-                        store.update(note.id, touch: false) { $0.tagIds.removeAll { $0 == tag.id } }
-                    } label: {
-                        Image(systemName: "xmark").font(.system(size: 8, weight: .bold))
-                    }
-                    .buttonStyle(.plain)
-                    .help("Remove tag")
+        ForEach(tags) { tag in
+            HStack(spacing: 3) {
+                Text(tag.name).lineLimit(1)
+                Button {
+                    store.update(note.id, touch: false) { $0.tagIds.removeAll { $0 == tag.id } }
+                } label: {
+                    Image(systemName: "xmark").font(.system(size: 8, weight: .bold))
                 }
-                .padding(.horizontal, 7)
-                .padding(.vertical, 2)
-                .background(tag.color.opacity(0.24), in: Capsule())
-                .overlay(Capsule().stroke(marked == tag.id ? Color.accentColor : tag.color.opacity(0.55),
-                                          lineWidth: marked == tag.id ? 1.5 : 0.5))
-                .contentShape(Capsule())
-                .onTapGesture { app.filter(byTag: tag.id) }
-                .contextMenu {
-                    Button("Show Notes with This Tag") { app.sidebar = .tag(tag.id) }
-                    Button("Add to Filter") { app.addTagFilter(tag.id) }
-                    Button("Tag Settings…") { app.tagSettingsID = tag.id }
-                    Divider()
-                    Button("Remove from Note") {
-                        store.update(note.id, touch: false) { $0.tagIds.removeAll { $0 == tag.id } }
-                    }
+                .buttonStyle(.plain)
+                .help("Remove tag")
+            }
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(tag.color.opacity(0.24), in: Capsule())
+            .overlay(Capsule().stroke(marked == tag.id ? Color.accentColor : tag.color.opacity(0.55),
+                                      lineWidth: marked == tag.id ? 1.5 : 0.5))
+            .contentShape(Capsule())
+            .onTapGesture { app.filter(byTag: tag.id) }
+            .contextMenu {
+                Button("Show Notes with This Tag") { app.sidebar = .tag(tag.id) }
+                Button("Add to Filter") { app.addTagFilter(tag.id) }
+                Button("Tag Settings…") { app.tagSettingsID = tag.id }
+                Divider()
+                Button("Remove from Note") {
+                    store.update(note.id, touch: false) { $0.tagIds.removeAll { $0 == tag.id } }
                 }
             }
         }

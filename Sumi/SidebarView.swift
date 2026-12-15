@@ -134,7 +134,7 @@ struct SidebarView: View {
                                 Divider()
                                 Button("Tag Settings…") { app.tagSettingsID = tag.id }
                                 Menu("Color") {
-                                    ForEach(Tag.palette, id: \.name) { entry in
+                                    ForEach(Tag.choices, id: \.name) { entry in
                                         Button {
                                             store.updateTag(tag.id) { $0.colorName = entry.name }
                                         } label: {
@@ -485,7 +485,7 @@ struct TagSettingsView: View {
                 .textFieldStyle(.roundedBorder)
                 .onSubmit { save() }
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(30), spacing: 8), count: 7), spacing: 10) {
-                ForEach(Tag.palette, id: \.name) { entry in
+                ForEach(Tag.choices, id: \.name) { entry in
                     Circle()
                         .fill(entry.color)
                         .frame(width: 22, height: 22)

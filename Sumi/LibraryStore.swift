@@ -188,8 +188,16 @@ final class LibraryStore {
             if notes.isEmpty && books.isEmpty { seed() }
             ensureTemplates()
         }
+        colorTags()
         flush()
         startWatching()
+    }
+
+    /// Tags made before colors were given automatically are all gray.
+    private func colorTags() {
+        guard let colors = TagColors.filled(tags.map(\.colorName)) else { return }
+        for (i, color) in colors.enumerated() { tags[i].colorName = color }
+        libraryDirty = true
     }
 
     private func scheduleSave() {
@@ -766,7 +774,7 @@ final class LibraryStore {
         if let existing = tags.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
             tagID = existing.id
         } else {
-            let tag = Tag(name: name)
+            let tag = Tag(name: name, colorName: TagColors.next(used: tags.map(\.colorName)))
             tags.append(tag)
             tags.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             touchLibrary()
