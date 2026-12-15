@@ -1061,7 +1061,9 @@ final class LibraryStore {
         let text = AppLanguage.isJapanese ? welcomeJA : welcomeEN
         let end = text.range(of: "> [!NOTE]", options: .backwards)?.lowerBound ?? text.endIndex
         return text[..<end].split(separator: "\n", omittingEmptySubsequences: false)
-            .filter { !$0.hasPrefix("This note is also") && !$0.hasPrefix("このノート自体が") }
+            .filter { line in
+                !["This note is also", "このノート自体が", "> The latest version of", "> この説明の最新版は"].contains { line.hasPrefix($0) }
+            }
             .joined(separator: "\n")
     }
 
@@ -1073,6 +1075,8 @@ final class LibraryStore {
 
     > [!TIP]
     > When in doubt, press `⌘K` (Telescope). It finds notes and commands.
+    >
+    > The latest version of this guide is always in Help › Sumi Help (`⌘?`).
 
     ## 1. Layout and moving around
 
@@ -1092,11 +1096,53 @@ final class LibraryStore {
     ## 2. Vim
 
     - Turn on **Vim keybindings** in Settings (`⌘,`) › Editor (off at first). Then the usual Vim commands work (`hjkl`, `dd`, `ciw`, `.`, macros, registers, `/` search, `:s` substitute …)
-    - `:w` save / `:n` `:N` next and previous note / `:e {path}` open a Markdown file or folder / `:p` preview / `:side` side by side / `:history` revision history / `:cmd {command id}`
+    - `H` / `L` in normal mode go to the previous / next note
     - Returning to normal mode switches the input source back to ASCII
     - Yank and paste share the macOS clipboard
-    - **Leader key**: press `Space` in normal mode, the preview or the lists, and the keys that can follow appear. `Space Space` finds notes, `Space /` searches the text, `Space c p` shows the preview. Change them in the vimrc with `nnoremap <leader>…`
     - Add mappings such as `imap jj <Esc>` to the vimrc in Settings (`⌘,`) › Editor
+
+    | Command | Action |
+    | --- | --- |
+    | `:w` | Save, and keep this version in the revision history |
+    | `:n` `:N` | Next / previous note |
+    | `:e {path}` | Open a Markdown file or folder. `Tab` completes the path |
+    | `:p` `:side` | Preview / side by side |
+    | `:history` | Revision history |
+    | `:cmd {command id}` | Run any command |
+
+    ### Leader key (Space)
+
+    With Vim keybindings on, press `Space` in normal or visual mode, the preview, the note list or the sidebar, and the keys that can follow appear at the bottom right. There is no need to know them by heart. They follow LazyVim. `Esc` cancels and `Backspace` goes back one key.
+
+    | Key | Action |
+    | --- | --- |
+    | `Space Space` | Find notes and files |
+    | `Space /` | Search all notes |
+    | `Space e` | Show or hide the sidebar |
+    | `Space c p` | Preview |
+    | `Space s s` / `Space s u` | Table of contents / revision history |
+    | `Space b b` | Back to the last note |
+
+    | First key | Group | Examples |
+    | --- | --- | --- |
+    | `f` `s` `b` | Files, search, moving between notes | `f n` new note, `s b` find in this note |
+    | `n` | Note | `n m` move to a notebook, `n s c` mark as completed |
+    | `m` `i` `t` | Markup, insert, table | `m b` bold, `i t` insert a table, `t r` add a row |
+    | `u` `w` | Display, windows | `u b` dark mode, `u w` line wrap, `w m` distraction free |
+    | `c` `a` `q` | Formatting, AI, quit | `c f` format all tables, `a s` summarize |
+
+    Change the keys in the vimrc.
+
+    ```vim
+    " Use another leader key
+    let mapleader = ","
+    " Add or replace a key
+    nnoremap <leader>gg :cmd core:telescope-toc<CR>
+    " Remove one
+    nnoremap <leader>nd <Nop>
+    " Remove all the built-in keys
+    let g:sumi_leader_defaults = 0
+    ```
 
     ## 3. Writing
 
@@ -1109,6 +1155,10 @@ final class LibraryStore {
     | `⇧⌘L` | Bulleted list |
     | `⌘T` | Start from a template |
     | `⌘D` | Duplicate the note |
+    | `⌘S` | Save, and keep this version in the revision history |
+
+    What you write is saved automatically. If saving fails, the reason is shown in red, and Sumi keeps your text and tries again.
+
 
     - **Slash commands**: type `/` on an empty line to insert headings, tables, code blocks, the date and more
     - **Emoji**: type `:smile` to get suggestions :tada:
@@ -1170,13 +1220,21 @@ final class LibraryStore {
     - **Multiple selection**: `⌘`- or `⇧`-click, then right-click to move, tag or delete them together
     - **Note links**: type `[[` to search for a note and insert a link. The linked note shows “Linked from”
 
+    ### Folders of Markdown files
+
+    Open a folder with `⌘O`, by dropping it on the Dock icon, or with `sumi .` in the terminal, and it stays under “Folders” in the sidebar. Its Markdown files are edited in place, without importing them.
+
+    - `l` / `h` in the sidebar open and close a folder
+    - Right-click a folder to remove it from the sidebar
+    - Install the command with Sumi › Install 'sumi' Command in PATH…
+
     ## 5. Finding
 
     `⌘K` opens Telescope.
 
     | Type | Finds |
     | --- | --- |
-    | (anything) | Notes |
+    | (anything) | Notes, and files in opened folders |
     | `>` | Commands |
     | `b ` | Notebooks |
     | `t ` | Tags |
@@ -1204,7 +1262,7 @@ final class LibraryStore {
     ## 7. More
 
     - **Quick Note**: start writing in a separate window. Change the key in Settings › General; it can also be called from other apps
-    - **Revision history**: `⌘J` › Revision History shows what changed in each version and brings back earlier content
+    - **Revision history**: `⌘J` › Revision History, or right-click a note in the list. It marks what changed in each version and can bring one back. `j` `k` choose a version; `h` `l` switch between the changes, a comparison with now, and the full text
     - **iCloud sync**: turn it on in Settings › General to share notes with your other Macs
     - **Export**: Markdown / HTML / PDF (print) from `⌘J`
     - **Appearance**: themes and your own CSS in Settings › Appearance
@@ -1224,6 +1282,8 @@ final class LibraryStore {
 
     > [!TIP]
     > 迷ったら `⌘K`（Telescope）。ノートもコマンドもここから探せます。
+    >
+    > この説明の最新版は、メニューの ヘルプ › Sumi ヘルプ（`⌘?`）でいつでも読めます。
 
     ## 1. 画面と移動
 
@@ -1243,11 +1303,53 @@ final class LibraryStore {
     ## 2. Vim
 
     - 設定（`⌘,`）› エディタ で **Vim キーバインド** をオンにできます（最初はオフです）。オンにすると Vim の操作が使えます（`hjkl`, `dd`, `ciw`, `.`, マクロ, レジスタ, `/` 検索, `:s` 置換 …）
-    - `:w` 保存 / `:n` `:N` 次・前のノート / `:e {パス}` Markdown ファイルやフォルダを開く / `:p` プレビュー / `:side` 左右分割 / `:history` 変更履歴 / `:cmd {コマンドID}`
+    - ノーマルモードの `H` / `L` で前・次のノートへ移ります
     - ノーマルモードに戻ると、日本語入力が自動で英数に切り替わります
     - ヤンクとペーストは macOS のクリップボードと共通です
-    - **リーダーキー**：ノーマルモード、プレビュー、一覧で `Space` を押すと、続けて押せるキーが出ます。`Space Space` でノートを探す、`Space /` で全文検索、`Space c p` でプレビュー。vimrc の `nnoremap <leader>…` で変えられます
     - 設定（`⌘,`）› エディタ の vimrc に `imap jj <Esc>` などのキーマップを書けます
+
+    | コマンド | 動作 |
+    | --- | --- |
+    | `:w` | 保存して、その時点を変更履歴に残す |
+    | `:n` `:N` | 次・前のノート |
+    | `:e {パス}` | Markdown ファイルやフォルダを開く。パスは `Tab` で補完できます |
+    | `:p` `:side` | プレビュー / 左右分割 |
+    | `:history` | 変更履歴 |
+    | `:cmd {コマンドID}` | どのコマンドでも実行 |
+
+    ### リーダーキー（Space）
+
+    Vim キーバインドがオンのとき、ノーマルモード、ビジュアルモード、プレビュー、ノート一覧、サイドバーで `Space` を押すと、続けて押せるキーが右下に出ます。覚えていなくても、見ながら押せます。キーは LazyVim に合わせてあります。`Esc` でやめ、`Backspace` で1つ戻ります。
+
+    | キー | 動作 |
+    | --- | --- |
+    | `Space Space` | ノートとファイルを探す |
+    | `Space /` | すべてのノートを検索 |
+    | `Space e` | サイドバーの表示切替 |
+    | `Space c p` | プレビュー |
+    | `Space s s` / `Space s u` | 目次 / 変更履歴 |
+    | `Space b b` | 直前のノートに戻る |
+
+    | 最初のキー | まとまり | 例 |
+    | --- | --- | --- |
+    | `f` `s` `b` | ファイル、検索、ノートの移動 | `f n` 新規ノート、`s b` このノートの中を検索 |
+    | `n` | ノート | `n m` ノートブックへ移動、`n s c` 完了にする |
+    | `m` `i` `t` | 書式、挿入、表 | `m b` 太字、`i t` 表を挿入、`t r` 行を追加 |
+    | `u` `w` | 表示、ウインドウ | `u b` ダークモード、`u w` 行の折り返し、`w m` 集中モード |
+    | `c` `a` `q` | 整形、AI、終了 | `c f` 表をすべて整形、`a s` 要約 |
+
+    キーは vimrc で変えられます。
+
+    ```vim
+    " リーダーキーを変える
+    let mapleader = ","
+    " 足す・上書きする
+    nnoremap <leader>gg :cmd core:telescope-toc<CR>
+    " 1つ外す
+    nnoremap <leader>nd <Nop>
+    " 最初から入っているキーをすべて外す
+    let g:sumi_leader_defaults = 0
+    ```
 
     ## 3. 書く
 
@@ -1260,6 +1362,10 @@ final class LibraryStore {
     | `⇧⌘L` | 箇条書き |
     | `⌘T` | テンプレートから作る |
     | `⌘D` | ノートを複製 |
+    | `⌘S` | 保存して、その時点を変更履歴に残す |
+
+    書いた内容は自動で保存されます。保存できなかったときは理由が赤く表示され、内容を残したまま保存し直します。
+
 
     - **スラッシュコマンド**：空行で `/` を打つと、見出し・表・コードブロック・日付などを挿入できます
     - **絵文字**：`:smile` のように打つと候補が出ます :tada:
@@ -1321,13 +1427,21 @@ final class LibraryStore {
     - **複数選択**：`⌘` / `⇧` クリックで選び、右クリックでまとめて移動・タグ付け・削除
     - **ノートリンク**：`[[` と打つとノートを検索してリンクを挿入。リンクされた側には「リンク元」が出ます
 
+    ### Markdown のフォルダ
+
+    `⌘O`、Dock の Sumi アイコンへのドロップ、ターミナルの `sumi .` でフォルダを開くと、サイドバーの「フォルダ」に残ります。中の Markdown ファイルを、ライブラリに取り込まずにその場で編集できます。
+
+    - サイドバーでは `l` / `h` でフォルダを開閉します
+    - 一覧から外すには、フォルダを右クリックします
+    - `sumi` コマンドは、メニューの Sumi › 'sumi' コマンドを PATH にインストール… で入ります
+
     ## 5. 見つける
 
     `⌘K` で Telescope が開きます。
 
     | 入力 | 探すもの |
     | --- | --- |
-    | （そのまま） | ノート |
+    | （そのまま） | ノートと、開いたフォルダのファイル |
     | `>` | コマンド |
     | `b ` | ノートブック |
     | `t ` | タグ |
@@ -1355,7 +1469,7 @@ final class LibraryStore {
     ## 7. そのほか
 
     - **クイックノート**：別ウインドウですぐ書き始めます。キーは設定 › 一般 で変更でき、他のアプリから呼び出すこともできます
-    - **変更履歴**：`⌘J` › 変更履歴 で、版ごとの変更点を見たり、以前の内容に戻したりできます
+    - **変更履歴**：`⌘J` › 変更履歴、またはノート一覧の右クリックから。版ごとの変更点が色つきで表示され、以前の内容に戻せます。`j` `k` で版を選び、`h` `l` で「変更点」「現在との比較」「全文」を切り替えます
     - **iCloud 同期**：設定 › 一般 でオンにすると、他の Mac と共有されます
     - **書き出し**：`⌘J` から Markdown / HTML / PDF（印刷）
     - **見た目**：設定 › 外観 でテーマと独自 CSS
