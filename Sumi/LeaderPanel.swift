@@ -144,32 +144,12 @@ struct LeaderPanel: View {
         }
     }
 
+    private static let rowHeight = 20.0
+
     var body: some View {
-        // At the bottom right, one key per line, as which-key looks in LazyVim.
-        VStack(alignment: .leading, spacing: 4) {
-            Text((["Leader"] + state.keys.map(Self.name)).joined(separator: " › "))
-                .font(.caption).foregroundStyle(.secondary)
-                .padding(.bottom, 2)
-            ForEach(rows) { row in
-                HStack(spacing: 8) {
-                    Text(Self.name(row.id))
-                        .font(.system(.callout, design: .monospaced).weight(.semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 44, alignment: .trailing)
-                    Image(systemName: "arrow.right").font(.caption2).foregroundStyle(.tertiary)
-                    Text(row.title).font(.callout).lineLimit(1)
-                        .foregroundStyle(row.isGroup ? Color.purple : Color.primary)
-                }
-            }
+        GeometryReader { window in
+            panel(in: window.size).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
-        .padding(.vertical, 10)
-        .padding(.horizontal, 14)
-        .frame(minWidth: 240, alignment: .leading)
-        .fixedSize()
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
-        .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
-        .padding(14)
         .opacity(visible ? 1 : 0)
         .allowsHitTesting(false)
         .task {
@@ -186,5 +166,45 @@ struct LeaderPanel: View {
         .onDisappear {
             if let clicks { NSEvent.removeMonitor(clicks) }
         }
+    }
+
+    /// At the bottom right, one key per line, as which-key looks in LazyVim. What does not fit in the window's
+    /// height goes on in further columns, so every key is always in sight.
+    private func panel(in size: CGSize) -> some View {
+        let rows = self.rows
+        let perColumn = max(4, Int((size.height - 80) / Self.rowHeight))
+        let columns = stride(from: 0, to: rows.count, by: perColumn).map { Array(rows[$0..<min($0 + perColumn, rows.count)]) }
+        let width = min(250, (size.width - 56) / Double(max(columns.count, 1)))
+        return VStack(alignment: .leading, spacing: 6) {
+            Text((["Leader"] + state.keys.map(Self.name)).joined(separator: " › "))
+                .font(.caption).foregroundStyle(.secondary)
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(columns.indices, id: \.self) { i in
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(columns[i]) { line($0) }
+                    }
+                    .frame(width: width, alignment: .leading)
+                }
+            }
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, 14)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
+        .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
+        .padding(14)
+    }
+
+    private func line(_ row: Row) -> some View {
+        HStack(spacing: 8) {
+            Text(Self.name(row.id))
+                .font(.system(.callout, design: .monospaced).weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 44, alignment: .trailing)
+            Image(systemName: "arrow.right").font(.caption2).foregroundStyle(.tertiary)
+            Text(row.title).font(.callout).lineLimit(1)
+                .foregroundStyle(row.isGroup ? Color.purple : Color.primary)
+        }
+        .frame(height: Self.rowHeight)
     }
 }
