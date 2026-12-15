@@ -33,6 +33,20 @@ struct EditorPane: View {
                 backlinks(note)
                 Divider()
             }
+            if let error = store.saveError {
+                HStack(spacing: 8) {
+                    Label(String(format: L("Not saved: %@"), error), systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.red)
+                        .lineLimit(2)
+                    Spacer(minLength: 8)
+                    Button("Save Again") { app.run("core:save-note") }
+                }
+                .font(.callout)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 6)
+                .background(Color.red.opacity(0.1))
+                Divider()
+            }
             EditorWebView(
                 noteID: note?.id,
                 readOnly: note?.trashed ?? true,

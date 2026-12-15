@@ -373,9 +373,7 @@ final class AppState {
         case "editor:change-note-status-onhold": setStatus(.onHold)
         case "editor:change-note-status-completed": setStatus(.completed)
         case "editor:change-note-status-dropped": setStatus(.dropped)
-        case "core:save-note":
-            editor.call("flush")
-            store.flush()
+        case "core:save-note": saveNow()
         default:
             // Formatting / table commands live in the editor.
             guard selectedNote != nil else { return }
@@ -603,6 +601,23 @@ final class AppState {
             _ = await app.editor.eval("window.sumi.flush(); true")
             withExtendedLifetime(webView) {}
             store.flush()
+            if store.fileURL != nil { FileStores.keepIfUnsaved(store) }
+        }
+    }
+
+    /// `:w` and ⌘S: typing is saved by itself, so this says how it went and marks the note in its history.
+    private func saveNow() {
+        let saving = Self.save(store: store, app: self)
+        Task {
+            await saving.value
+            if store.fileGone {
+                editor.call("message", ["text": L("The file was moved or deleted"), "error": true])
+            } else if store.saveError == nil {
+                if let id = selectedNoteID { store.checkpoint(id) }
+                editor.call("message", ["text": L("Saved")])
+            } else {
+                NSSound.beep() // the reason is shown above the editor
+            }
         }
     }
 
@@ -632,7 +647,7 @@ final class AppState {
 
     private func openEditor(_ path: String?) {
         // Edits that reached the store while it was being saved are written too.
-        file?.store.flush()
+        file.map { $0.store.flush(); FileStores.keepIfUnsaved($0.store) }
         guard let path else {
             file = nil
             return

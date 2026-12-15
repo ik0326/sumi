@@ -67,6 +67,7 @@ const previewEl = $('preview')
 const elMode = $('vim-mode')
 const elPos = $('pos')
 const elCount = $('count')
+const elMessage = $('message')
 
 // ---------- State ----------
 let opts = { vim: false, lineNumbers: false, lineWrap: true, fontSize: 14, vimrc: '', clipboard: true, toolbar: true, readable: false }
@@ -1340,17 +1341,25 @@ function pluginAPI(name) {
 }
 
 // A line at the bottom of the editor, like Vim's message line (errors in red). Plain text only.
-function vimMessage(text, error) {
+// Without Vim, or over the preview, it is in the status bar.
+let messageTimer = null
+function showMessage(text, error) {
   const cm = getCM(view)
-  if (!cm || !cm.openNotification) return
+  if (!cm || !cm.openNotification || mode === 'preview') {
+    elMessage.textContent = text
+    elMessage.className = error ? 'sumi-vim-error' : ''
+    clearTimeout(messageTimer)
+    messageTimer = setTimeout(() => { elMessage.textContent = '' }, error ? 4000 : 1500)
+    return
+  }
   const line = document.createElement('span')
   line.textContent = text
   if (error) line.className = 'sumi-vim-error'
-  cm.openNotification(line, { bottom: true, duration: 4000 })
+  cm.openNotification(line, { bottom: true, duration: error ? 4000 : 1500 })
 }
 
 window.sumi = {
-  vimMessage(p) { vimMessage(String(p && p.text || ''), !!(p && p.error)) },
+  message(p) { showMessage(String(p && p.text || ''), !!(p && p.error)) },
   setNote(p) {
     flushChange()
     if (current) {

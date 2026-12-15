@@ -217,7 +217,7 @@ struct EditorWebView: NSViewRepresentable {
                     store.setBody(id, body)
                 }
             case "save":
-                store.flush()
+                app.run("core:save-note")
             case "edit":
                 VimEdit.run(msg["path"] as? String ?? "", in: app)
             case "vimMode":

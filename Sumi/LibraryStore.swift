@@ -25,6 +25,9 @@ final class LibraryStore {
     @ObservationIgnored private(set) var fileGone = false
     static let fileNoteID = "file"
     @ObservationIgnored private var dirtyNotes = Set<String>()
+    /// Why the last save failed; nil once everything is written. The edits stay unsaved and are tried again.
+    private(set) var saveError: String?
+    var hasUnsavedEdits: Bool { !dirtyNotes.isEmpty }
     @ObservationIgnored private var removedNotes = Set<String>()
     @ObservationIgnored private var libraryDirty = false
     @ObservationIgnored private var saveTask: Task<Void, Never>?
@@ -128,6 +131,7 @@ final class LibraryStore {
     func forgetFile() {
         saveTask?.cancel()
         dirtyNotes.removeAll()
+        saveError = nil
         fileGone = true
     }
 
@@ -197,24 +201,37 @@ final class LibraryStore {
         }
     }
 
+    /// Writes every unsaved edit. What cannot be written stays unsaved: `saveError` says why, and it is tried again.
     func flush() {
         saveTask?.cancel()
+        var failure: Error?
         if let fileURL {
             if !fileGone, dirtyNotes.contains(Self.fileNoteID), let note = notes[Self.fileNoteID] {
                 let text = fileUsesCRLF ? note.body.replacingOccurrences(of: "\n", with: "\r\n") : note.body
-                try? text.write(to: fileURL, atomically: true, encoding: .utf8)
-                stamps[Self.fileNoteID] = Self.mtime(fileURL)
+                do {
+                    try text.write(to: fileURL, atomically: true, encoding: .utf8)
+                    stamps[Self.fileNoteID] = Self.mtime(fileURL)
+                    dirtyNotes.removeAll()
+                } catch {
+                    failure = error
+                }
+            } else {
+                dirtyNotes.removeAll()
             }
-            dirtyNotes.removeAll()
+            finishSave(failure)
             return
         }
         for id in dirtyNotes {
-            guard let note = notes[id], let data = try? Self.encoder.encode(note) else { continue }
+            guard let note = notes[id] else { dirtyNotes.remove(id); continue }
             let file = notesDir.appendingPathComponent("\(id).json")
-            try? data.write(to: file, options: .atomic)
-            stamps[id] = Self.mtime(file)
+            do {
+                try Self.encoder.encode(note).write(to: file, options: .atomic)
+                stamps[id] = Self.mtime(file)
+                dirtyNotes.remove(id)
+            } catch {
+                failure = error
+            }
         }
-        dirtyNotes.removeAll()
         for id in removedNotes {
             try? FileManager.default.removeItem(at: notesDir.appendingPathComponent("\(id).json"))
             try? FileManager.default.removeItem(at: revisionsDir.appendingPathComponent(id))
@@ -222,12 +239,33 @@ final class LibraryStore {
         }
         removedNotes.removeAll()
         if libraryDirty {
-            if let data = try? Self.encoder.encode(Library(books: books, tags: tags)) {
-                try? data.write(to: libraryFile, options: .atomic)
+            do {
+                try Self.encoder.encode(Library(books: books, tags: tags)).write(to: libraryFile, options: .atomic)
                 libraryStamp = Self.mtime(libraryFile)
+                libraryDirty = false
+            } catch {
+                failure = error
             }
-            libraryDirty = false
         }
+        finishSave(failure)
+    }
+
+    private func finishSave(_ failure: Error?) {
+        let message = failure?.localizedDescription
+        if message != saveError { saveError = message }
+        guard failure != nil else { return }
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(10))
+            if Task.isCancelled { return }
+            self?.flush()
+        }
+    }
+
+    /// Keeps the note as it is now in its revision history, unless it is the newest revision already.
+    func checkpoint(_ id: String) {
+        guard fileURL == nil, let note = notes[id] else { return }
+        if let last = revisions(for: id).first, last.body == note.body, last.title == note.title { return }
+        snapshot(note)
     }
 
     private func touchLibrary() {
