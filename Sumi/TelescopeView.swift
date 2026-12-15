@@ -226,7 +226,7 @@ struct TelescopeView: View {
                         .textFieldStyle(.plain)
                         .font(.system(size: 17))
                         .focused($focused)
-                        .onSubmit { run(items, selected) }
+                        .onSubmit { runSelected() }
                         .onKeyPress(phases: [.down, .repeat]) { press in
                             let ctrl = press.modifiers.contains(.control)
                             switch press.key {
@@ -234,9 +234,9 @@ struct TelescopeView: View {
                             case .upArrow: index = max(selected - 1, 0); return .handled
                             case .escape: app.telescopeBack(); return .handled
                             case .return where press.modifiers.contains(.command):
-                                run(items, selected, \.alt); return .handled
+                                runSelected(\.alt); return .handled
                             case .return where press.modifiers.contains(.shift):
-                                run(items, selected, \.shift); return .handled
+                                runSelected(\.shift); return .handled
                             case "n" where ctrl, "j" where ctrl:
                                 index = min(selected + 1, max(items.count - 1, 0)); return .handled
                             case "p" where ctrl, "k" where ctrl:
@@ -303,6 +303,13 @@ struct TelescopeView: View {
         }
         .onChange(of: query) { index = 0 }
         .onExitCommand { app.telescopeBack() }
+    }
+
+    /// Reads the selection now: the text field can keep an earlier submit closure when only the selection
+    /// changed, and that one would run what was selected then.
+    private func runSelected(_ variant: KeyPath<Item, (() -> Void)?>? = nil) {
+        let items = self.items
+        run(items, min(index, max(items.count - 1, 0)), variant)
     }
 
     private func run(_ items: [Item], _ i: Int, _ variant: KeyPath<Item, (() -> Void)?>? = nil) {

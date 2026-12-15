@@ -72,7 +72,11 @@ struct TagBar: View {
                 .textFieldStyle(.plain)
                 .frame(width: 130)
                 .focused($focused)
-                .onSubmit { commit(list, selected) }
+                .onSubmit {
+                    // Read now: the field can keep an earlier submit closure when only the selection changed.
+                    let list = suggestions
+                    commit(list, min(index, max(list.count - 1, 0)))
+                }
                 .onKeyPress(phases: [.down, .repeat]) { press in
                     let ctrl = press.modifiers.contains(.control)
                     switch press.key {
