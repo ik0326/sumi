@@ -10,7 +10,9 @@ struct RevisionsView: View {
     @State private var stats: [String: Stat] = [:]
     @State private var diff: LineDiff?
     @State private var opened: Set<Int> = []
+    @State private var page = PageScroller()
     @AppStorage("revisionMode") private var mode = Mode.changes
+    @FocusState private var listFocused: Bool
 
     private static let nowID = "now"
 
@@ -50,20 +52,24 @@ struct RevisionsView: View {
 
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                List(versions, selection: $selected) { rev in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(rev.id == Self.nowID ? L("Now") : rev.date.formatted(date: .abbreviated, time: .shortened))
-                        HStack(spacing: 6) {
-                            if let stat = stats[rev.id] {
-                                Text("+\(stat.added)").foregroundStyle(.green)
-                                Text("−\(stat.removed)").foregroundStyle(.red)
-                            } else {
-                                Text("\(rev.body.count) chars").foregroundStyle(.secondary)
+                ScrollViewReader { proxy in
+                    List(versions, selection: $selected) { rev in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(rev.id == Self.nowID ? L("Now") : rev.date.formatted(date: .abbreviated, time: .shortened))
+                            HStack(spacing: 6) {
+                                if let stat = stats[rev.id] {
+                                    Text("+\(stat.added)").foregroundStyle(.green)
+                                    Text("−\(stat.removed)").foregroundStyle(.red)
+                                } else {
+                                    Text("\(rev.body.count) chars").foregroundStyle(.secondary)
+                                }
                             }
+                            .font(.caption.monospacedDigit())
                         }
-                        .font(.caption.monospacedDigit())
+                        .tag(rev.id)
                     }
-                    .tag(rev.id)
+                    .focused($listFocused)
+                    .onChange(of: selected) { if let selected { proxy.scrollTo(selected) } }
                 }
                 .frame(width: 210)
                 Divider()
@@ -95,6 +101,8 @@ struct RevisionsView: View {
             HStack {
                 Text(now?.displayTitle ?? "").foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
+                Text("j k  version    h l  view    ⌃D ⌃U  scroll").font(.caption).foregroundStyle(.tertiary).lineLimit(1)
+                Spacer()
                 Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Restore This Version") {
                     if let rev = current, let id = app.selectedNoteID {
@@ -109,7 +117,28 @@ struct RevisionsView: View {
             .padding(12)
         }
         .frame(width: 900, height: 600)
+        .onKeyPress(phases: [.down, .repeat]) { press in
+            if press.modifiers == .control {
+                switch press.key.character {
+                case "d", "\u{4}": page.scroll(0.5); return .handled
+                case "u", "\u{15}": page.scroll(-0.5); return .handled
+                default: return .ignored
+                }
+            }
+            guard press.modifiers.isEmpty || press.modifiers == .shift else { return .ignored }
+            switch press.characters {
+            case "j": move(1); return .handled
+            case "k": move(-1); return .handled
+            case "g": selected = self.versions.first?.id; return .handled
+            case "G": selected = self.versions.last?.id; return .handled
+            case "h": turn(-1); return .handled
+            case "l": turn(1); return .handled
+            case "q": dismiss(); return .handled
+            default: return .ignored
+            }
+        }
         .onAppear {
+            listFocused = true
             revisions = app.selectedNoteID.map { store.revisions(for: $0) } ?? []
             selected = self.versions.first?.id
         }
@@ -134,6 +163,19 @@ struct RevisionsView: View {
         }
     }
 
+    private func move(_ step: Int) {
+        let versions = self.versions
+        guard !versions.isEmpty else { return }
+        let i = versions.firstIndex { $0.id == selected } ?? 0
+        selected = versions[min(max(i + step, 0), versions.count - 1)].id
+    }
+
+    /// To the next or previous way of comparing.
+    private func turn(_ step: Int) {
+        let all = Mode.allCases
+        mode = all[min(max(all.firstIndex(of: mode)! + step, 0), all.count - 1)]
+    }
+
     private func fullText(_ rev: LibraryStore.Revision) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
@@ -144,6 +186,7 @@ struct RevisionsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(16)
+            .background(PageScroller.Finder(page: page))
         }
     }
 
@@ -187,11 +230,41 @@ struct RevisionsView: View {
                         }
                     }
                     .padding(.vertical, 10)
+                    .background(PageScroller.Finder(page: page))
                 }
             }
         } else {
             Color.clear
         }
+    }
+}
+
+/// Scrolls a SwiftUI scroll view from the keyboard (its own way to do that needs macOS 15).
+@MainActor private final class PageScroller {
+    private weak var view: NSView?
+
+    /// `pages` of the visible height; negative is up.
+    func scroll(_ pages: Double) {
+        guard let scroll = view?.enclosingScrollView, let document = scroll.documentView else { return }
+        let clip = scroll.contentView
+        let up = document.isFlipped ? 1.0 : -1.0
+        var origin = clip.bounds.origin
+        origin.y += clip.bounds.height * pages * up
+        clip.setBoundsOrigin(clip.constrainBoundsRect(NSRect(origin: origin, size: clip.bounds.size)).origin)
+        scroll.reflectScrolledClipView(clip)
+    }
+
+    /// Sits in the scrolled content to find the scroll view around it.
+    struct Finder: NSViewRepresentable {
+        let page: PageScroller
+
+        func makeNSView(context: Context) -> NSView {
+            let view = NSView()
+            page.view = view
+            return view
+        }
+
+        func updateNSView(_ view: NSView, context: Context) { page.view = view }
     }
 }
 

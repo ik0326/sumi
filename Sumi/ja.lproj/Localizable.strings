@@ -173,6 +173,7 @@
 "Toggle Dark Mode" = "ダークモードを切り替え";
 "Open File or Folder…" = "ファイルやフォルダを開く…";
 "Find Notes and Files" = "ノートとファイルを探す";
+"j k  version    h l  view    ⌃D ⌃U  scroll" = "j k  版を選択    h l  表示の切り替え    ⌃D ⌃U  スクロール";
 "Changes" = "変更点";
 "Compared with Now" = "現在との比較";
 "Full Text" = "全文";
