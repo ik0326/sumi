@@ -1020,6 +1020,8 @@ function applyVimrc(text) {
   // As in LazyVim, H and L go to the previous and next note; the vimrc below can change them.
   Vim.map('H', ':prev<CR>', 'normal')
   Vim.map('L', ':next<CR>', 'normal')
+  Vim.map('[b', ':prev<CR>', 'normal')
+  Vim.map(']b', ':next<CR>', 'normal')
   leader.defineVimKeys(opts.leader)
   for (const raw of (text || '').split('\n')) {
     const line = raw.trim()

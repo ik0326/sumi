@@ -195,6 +195,9 @@ final class AppState {
         .init(id: "view:toggle-line-numbers", title: "Toggle Line Numbers"),
         .init(id: "view:toggle-readable-width", title: "Toggle Readable Line Length"),
         .init(id: "view:toggle-dark-mode", title: "Toggle Dark Mode"),
+        .init(id: "application:settings", title: "Settings…", keys: "⌘,"),
+        .init(id: "application:quit", title: "Quit Sumi", keys: "⌘Q"),
+        .init(id: "core:focus-left", title: "Go to Left Pane"),
         .init(id: "core:open-file", title: "Open File or Folder…", keys: "⌘O"),
         .init(id: "core:show-telescope", title: "Find Notes and Files", keys: "⌘K"),
         .init(id: "core:telescope-commands", title: "Run a Command"),
@@ -275,7 +278,7 @@ final class AppState {
     /// is never handed back and forth.
     private static let windowCommands: Set<String> = [
         "core:new-note", "application:quick-note", "application:new-quick-note", "core:new-notebook",
-        "core:choose-template", "core:open-file", "view:toggle-distraction-free", "view:toggle-sidebar", "window:toggle-always-on-top",
+        "core:choose-template", "core:open-file", "application:settings", "application:quit", "core:focus-left", "view:toggle-distraction-free", "view:toggle-sidebar", "window:toggle-always-on-top",
         "application:install-command-line", "application:uninstall-command-line",
         "core:find", "core:find-global", "core:find-clear", "core:clear-tag-filter",
         "core:toggle-telescope", "core:show-telescope", "core:telescope-commands", "core:telescope-notebooks",
@@ -338,6 +341,12 @@ final class AppState {
             let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             UserDefaults.standard.set(dark ? "light" : "dark", forKey: "appTheme")
         case "core:open-file": FileOpener.shared.choose()
+        case "application:quit": NSApp.terminate(nil)
+        case "application:settings":
+            // SwiftUI opens the Settings scene only from a view or its own menu item.
+            if let menu = NSApp.mainMenu?.items.first?.submenu,
+               let index = menu.items.firstIndex(where: { $0.keyEquivalent == "," }) { menu.performActionForItem(at: index) }
+        case "core:focus-left": run(editing.editor.hasFocus ? "core:focus-note-list-bar" : "core:sidebar-focus")
         case "core:move-note": if selectedNote != nil { showTelescope(.moveToBook) }
         case "window:toggle-always-on-top": alwaysOnTop.toggle()
         case "application:install-command-line": CommandLineInstaller.install()

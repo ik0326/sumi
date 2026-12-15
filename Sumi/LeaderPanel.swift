@@ -93,7 +93,7 @@ extension AppState {
     }
 }
 
-/// The keys that can follow, at the bottom of the window. Shown after a moment, so quick typing never sees it.
+/// The keys that can follow, in the corner of the window. Shown after a moment, so quick typing never sees it.
 struct LeaderPanel: View {
     let state: LeaderState
     @Environment(AppState.self) private var app
@@ -117,6 +117,7 @@ struct LeaderPanel: View {
 
     private static func title(_ action: LeaderEntry.Action) -> String {
         switch action {
+        case .vim("/", _): return L("Find in This Note")
         case .vim(let rhs, _): return rhs
         case .command(let id):
             if let command = (AppState.commands + Customization.shared.pluginCommands).first(where: { $0.id == id }) { return command.title }
@@ -144,29 +145,31 @@ struct LeaderPanel: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        // At the bottom right, one key per line, as which-key looks in LazyVim.
+        VStack(alignment: .leading, spacing: 4) {
             Text((["Leader"] + state.keys.map(Self.name)).joined(separator: " › "))
                 .font(.caption).foregroundStyle(.secondary)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), alignment: .leading)], alignment: .leading, spacing: 5) {
-                ForEach(rows) { row in
-                    HStack(spacing: 8) {
-                        Text(Self.name(row.id))
-                            .font(.system(.callout, design: .monospaced).weight(.semibold))
-                            .frame(minWidth: 22)
-                            .padding(.horizontal, 4)
-                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 4))
-                        Text(row.title).lineLimit(1)
-                            .foregroundStyle(row.isGroup ? Color.accentColor : Color.primary)
-                    }
+                .padding(.bottom, 2)
+            ForEach(rows) { row in
+                HStack(spacing: 8) {
+                    Text(Self.name(row.id))
+                        .font(.system(.callout, design: .monospaced).weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 44, alignment: .trailing)
+                    Image(systemName: "arrow.right").font(.caption2).foregroundStyle(.tertiary)
+                    Text(row.title).font(.callout).lineLimit(1)
+                        .foregroundStyle(row.isGroup ? Color.purple : Color.primary)
                 }
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.quaternary))
+        .padding(.vertical, 10)
+        .padding(.horizontal, 14)
+        .frame(minWidth: 240, alignment: .leading)
+        .fixedSize()
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
         .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
-        .padding(12)
+        .padding(14)
         .opacity(visible ? 1 : 0)
         .allowsHitTesting(false)
         .task {

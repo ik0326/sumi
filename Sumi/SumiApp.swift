@@ -159,7 +159,7 @@ struct NoteWindowChrome: ViewModifier {
                     TelescopeView(mode: mode).id(mode)
                 }
             }
-            .overlay(alignment: .bottom) {
+            .overlay(alignment: .bottomTrailing) {
                 if let leader = app.leader { LeaderPanel(state: leader).environment(app) }
             }
             .sheet(isPresented: Binding(get: { app.showRevisions }, set: { app.showRevisions = $0 })) {

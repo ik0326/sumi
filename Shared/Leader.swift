@@ -32,18 +32,43 @@ struct LeaderMap: Equatable, Sendable {
 
     // MARK: Defaults
 
-    /// Keys that mean the same as in LazyVim are the same. `bd` (close a buffer there) is left out on purpose:
-    /// nothing here should put a note in the Trash by habit.
+    /// LazyVim's keys, for what Sumi has too (a note or file is a buffer here). A key LazyVim uses for something else
+    /// in one of its groups is left free, and what only Sumi has is in groups LazyVim does not use (n is a single key
+    /// there). `bd` closes a buffer in LazyVim, which is nothing here: it must not put a note in the Trash by habit.
     static let defaults: [LeaderEntry] = table.map { keys, id in LeaderEntry(keys.map(String.init), .command(id)) }
+        + [LeaderEntry(["s", "b"], .vim("/", remap: false), modes: "n")]
 
     private static let table: [(String, String)] = [
-        (" ", "core:show-telescope"), ("/", "core:find-global"), (":", "core:telescope-commands"),
-        ("e", "view:toggle-sidebar"), ("E", "core:sidebar-focus"),
-        ("ff", "core:show-telescope"), ("fb", "core:telescope-notebooks"), ("fn", "core:new-note"),
-        ("ft", "core:choose-template"), ("fo", "core:open-file"), ("fq", "application:quick-note"),
-        ("fQ", "application:new-quick-note"), ("fN", "core:new-notebook"), ("fs", "core:save-note"),
-        ("bb", "core:navigate-back"), ("bf", "core:navigate-forward"), ("bn", "core:open-next-note"),
-        ("bp", "core:open-prev-note"), ("bg", "core:open-first-note"),
+        // Find files, buffers, grep, command history, explorer, scratch buffer, other buffer, split right, keymaps.
+        (" ", "core:show-telescope"), (",", "core:show-telescope"), ("/", "core:find-global"), (":", "core:telescope-commands"),
+        ("e", "view:toggle-sidebar"), ("E", "core:sidebar-focus"), (".", "application:quick-note"), ("`", "core:navigate-back"),
+        ("|", "view:toggle-side-by-side"), ("?", "core:telescope-commands"),
+        // file/find: fp is projects, fc the config.
+        ("ff", "core:show-telescope"), ("fb", "core:show-telescope"), ("fr", "core:show-telescope"), ("fn", "core:new-note"),
+        ("fe", "view:toggle-sidebar"), ("fE", "core:sidebar-focus"), ("fp", "core:telescope-notebooks"),
+        ("fc", "application:settings"), ("fo", "core:open-file"), ("fs", "core:save-note"),
+        // buffer
+        ("bb", "core:navigate-back"), ("bf", "core:navigate-forward"), ("bj", "core:show-telescope"), ("bp", "core:pin-note-to-top"),
+        // search: ss is symbols, su the undo tree.
+        ("sg", "core:find-global"), ("sG", "core:find"), ("ss", "core:telescope-toc"), ("sk", "core:telescope-commands"),
+        ("sC", "core:telescope-commands"), ("su", "core:show-revisions"), ("s#", "core:telescope-tags"), ("sx", "core:clear-tag-filter"),
+        // windows
+        ("wh", "core:focus-left"), ("wl", "editor:focus-mde"), ("wv", "view:toggle-side-by-side"), ("wm", "view:toggle-distraction-free"),
+        // ui: um is render-markdown.
+        ("uz", "view:toggle-distraction-free"), ("uZ", "view:toggle-distraction-free"), ("uw", "view:toggle-line-wrap"),
+        ("ul", "view:toggle-line-numbers"), ("ub", "view:toggle-dark-mode"), ("um", "view:toggle-preview"),
+        ("uW", "view:toggle-readable-width"), ("uo", "window:toggle-always-on-top"),
+        // code: cs is symbols.
+        ("cp", "view:toggle-preview"), ("cf", "table-editor:format-all"), ("ca", "ai:menu"), ("cr", "editor:focus-title"),
+        ("cs", "core:telescope-toc"),
+        // quit/session
+        ("qq", "application:quit"),
+        // ai: as CopilotChat (aa chat, aq quick chat, ap prompts).
+        ("aa", "ai:ask"), ("aq", "ai:ask"), ("ap", "ai:menu"), ("as", "ai:summarize"), ("ak", "ai:keyPoints"), ("ai", "ai:improve"),
+        ("ag", "ai:proofread"), ("ah", "ai:shorter"), ("ac", "ai:continueWriting"), ("ae", "ai:translateEN"), ("aj", "ai:translateJA"),
+        ("at", "ai:title"), ("a#", "ai:tags"),
+        // Only Sumi's
+        ("nn", "core:new-note"), ("nT", "core:choose-template"), ("nq", "application:new-quick-note"), ("nb", "core:new-notebook"),
         ("na", "core:show-editor-action-menu"), ("nr", "editor:focus-title"), ("nt", "editor:focus-tags"),
         ("nm", "core:move-note"), ("np", "core:pin-note-to-top"), ("ny", "core:duplicate-note"),
         ("nl", "editor:copy-link"), ("nh", "core:show-revisions"), ("nd", "core:delete-note"),
@@ -51,17 +76,6 @@ struct LeaderMap: Equatable, Sendable {
         ("nsn", "editor:change-note-status-none"), ("nsa", "editor:change-note-status-active"),
         ("nsh", "editor:change-note-status-onhold"), ("nsc", "editor:change-note-status-completed"),
         ("nsd", "editor:change-note-status-dropped"),
-        ("sg", "core:find-global"), ("sn", "core:find"), ("ss", "core:telescope-toc"), ("sk", "core:telescope-commands"),
-        ("st", "core:telescope-tags"), ("sb", "core:telescope-notebooks"), ("sx", "core:clear-tag-filter"),
-        ("wh", "core:focus-note-list-bar"), ("wl", "editor:focus-mde"), ("ws", "core:sidebar-focus"),
-        ("wm", "view:toggle-distraction-free"), ("wt", "window:toggle-always-on-top"),
-        ("uz", "view:toggle-distraction-free"), ("ue", "view:toggle-sidebar"), ("up", "view:toggle-preview"),
-        ("us", "view:toggle-side-by-side"), ("uw", "view:toggle-line-wrap"), ("ul", "view:toggle-line-numbers"),
-        ("ur", "view:toggle-readable-width"), ("ub", "view:toggle-dark-mode"),
-        ("cp", "view:toggle-preview"), ("cs", "view:toggle-side-by-side"), ("cf", "table-editor:format-all"), ("ca", "ai:menu"),
-        ("aa", "ai:menu"), ("as", "ai:summarize"), ("ak", "ai:keyPoints"), ("ai", "ai:improve"), ("ap", "ai:proofread"),
-        ("ah", "ai:shorter"), ("ac", "ai:continueWriting"), ("ae", "ai:translateEN"), ("aj", "ai:translateJA"),
-        ("at", "ai:title"), ("ag", "ai:tags"), ("aq", "ai:ask"),
         ("mb", "core:strong"), ("mi", "core:emphasize"), ("ms", "core:strikethrough"), ("mc", "core:toggle-inline-code"),
         ("mh", "core:toggle-inline-mark-tag"), ("ml", "core:insert-link"), ("mq", "core:toggle-blockquote"),
         ("mu", "core:toggle-bulleted-list"), ("mo", "core:toggle-numbered-list"), ("mt", "core:toggle-task-list"),
@@ -76,10 +90,10 @@ struct LeaderMap: Equatable, Sendable {
         ("tar", "table-editor:align-right"), ("tan", "table-editor:align-none"),
     ]
 
-    /// English names of the groups of keys; the app translates them.
+    /// Names of the groups of keys, LazyVim's where it has them; the app translates them.
     static let groups: [String: String] = [
-        "f": "Find & File", "b": "Back & Next", "n": "Note", "ns": "Status", "s": "Search", "w": "Window", "u": "Toggle",
-        "c": "View & Format", "a": "AI", "m": "Markup", "i": "Insert", "t": "Table", "ta": "Align",
+        "f": "file/find", "b": "buffer", "s": "search", "w": "windows", "u": "ui", "c": "code", "q": "quit", "a": "ai",
+        "n": "note", "ns": "status", "m": "markup", "i": "insert", "t": "table", "ta": "align",
     ]
 
     /// Commands that only make sense while editing the text: not offered from the lists and the sidebar.
