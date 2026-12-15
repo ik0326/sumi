@@ -72,6 +72,13 @@ enum TelescopeMode: Hashable {
     case all, commands, notebooks, tags, noteActions, templates, moveToBook, toc, ai
 }
 
+/// A Telescope page as it was left for another one.
+struct TelescopePage {
+    let mode: TelescopeMode
+    let query: String
+    let index: Int
+}
+
 struct AppCommand: Identifiable {
     let id: String
     /// The English name; `title` is what is shown.
@@ -156,6 +163,10 @@ final class AppState {
     @ObservationIgnored private var forward: [String] = []
     @ObservationIgnored private var navigating = false
     @ObservationIgnored private var telescopeFromEditor = false
+    /// The pages the open one was reached through; Esc goes back along them.
+    @ObservationIgnored private var telescopePath: [TelescopePage] = []
+    /// What to show again in the page Esc went back to.
+    @ObservationIgnored private(set) var telescopeResume: TelescopePage?
 
     /// On the state of a file shown in the main window: the main window's state. Commands about the window
     /// (moving between panes, Telescope, new notes…) are handed to it.
@@ -882,7 +893,29 @@ final class AppState {
 
     func showTelescope(_ mode: TelescopeMode) {
         if telescope == nil { telescopeFromEditor = editing.editor.hasFocus }
+        telescopePath = []
+        telescopeResume = nil
         telescope = mode
+    }
+
+    /// Closes Telescope and runs what was chosen on `page`, which may open another page.
+    func leaveTelescope(_ page: TelescopePage, for action: () -> Void) {
+        let path = telescopePath, fromEditor = telescopeFromEditor
+        closeTelescope()
+        action()
+        if telescope == page.mode {
+            telescope = nil
+        } else if telescope != nil {
+            telescopePath = path + [page]
+            telescopeFromEditor = fromEditor
+        }
+    }
+
+    /// Esc: back to the page this one was opened from, or closed when there is none.
+    func telescopeBack() {
+        guard let page = telescopePath.popLast() else { return closeTelescope() }
+        telescopeResume = page
+        telescope = page.mode
     }
 
     func toggleTelescope(_ mode: TelescopeMode) {
@@ -891,8 +924,13 @@ final class AppState {
 
     func closeTelescope(restoreFocus: Bool = true) {
         telescope = nil
+        telescopePath = []
+        telescopeResume = nil
         if restoreFocus, telescopeFromEditor {
-            DispatchQueue.main.async { self.editing.editor.focus() }
+            DispatchQueue.main.async {
+                // The chosen item may have opened another page, which needs the keyboard itself.
+                if self.telescope == nil { self.editing.editor.focus() }
+            }
         }
     }
 

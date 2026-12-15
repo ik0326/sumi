@@ -6,9 +6,17 @@ struct TelescopeView: View {
 
     @Environment(LibraryStore.self) private var store
     @Environment(AppState.self) private var app
-    @State private var query = ""
-    @State private var index = 0
+    @State private var query: String
+    @State private var index: Int
+    @State private var keys: Any?
     @FocusState private var focused: Bool
+
+    init(mode: TelescopeMode, resume: TelescopePage? = nil) {
+        self.mode = mode
+        let page = resume?.mode == mode ? resume : nil
+        _query = State(initialValue: page?.query ?? "")
+        _index = State(initialValue: page?.index ?? 0)
+    }
 
     private struct Item: Identifiable {
         let id: String
@@ -224,7 +232,7 @@ struct TelescopeView: View {
                             switch press.key {
                             case .downArrow: index = min(selected + 1, max(items.count - 1, 0)); return .handled
                             case .upArrow: index = max(selected - 1, 0); return .handled
-                            case .escape: app.closeTelescope(); return .handled
+                            case .escape: app.telescopeBack(); return .handled
                             case .return where press.modifiers.contains(.command):
                                 run(items, selected, \.alt); return .handled
                             case .return where press.modifiers.contains(.shift):
@@ -276,18 +284,31 @@ struct TelescopeView: View {
             .shadow(color: .black.opacity(0.25), radius: 24, y: 10)
             .padding(.top, 70)
         }
-        .onAppear { focused = true }
+        .onAppear {
+            focused = true
+            // Esc also works when the keyboard is somewhere else in the window, as after a click.
+            let app = app
+            keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                let handled = MainActor.assumeIsolated {
+                    guard event.keyCode == 53, AppState.focused === app, event.window?.attachedSheet == nil,
+                          event.window?.sheetParent == nil, !(event.window?.firstResponder is NSTextView) else { return false }
+                    app.telescopeBack()
+                    return true
+                }
+                return handled ? nil : event
+            }
+        }
+        .onDisappear {
+            if let keys { NSEvent.removeMonitor(keys) }
+        }
         .onChange(of: query) { index = 0 }
-        .onExitCommand { app.closeTelescope() }
+        .onExitCommand { app.telescopeBack() }
     }
 
     private func run(_ items: [Item], _ i: Int, _ variant: KeyPath<Item, (() -> Void)?>? = nil) {
         guard items.indices.contains(i) else { return }
-        let before = app.telescope
         let item = items[i]
-        app.closeTelescope()
-        (variant.flatMap { item[keyPath: $0] } ?? item.action)()
-        // An action may open another telescope page (e.g. "Move to Notebook…").
-        if app.telescope == before { app.telescope = nil }
+        app.leaveTelescope(TelescopePage(mode: mode, query: query, index: i),
+                           for: variant.flatMap { item[keyPath: $0] } ?? item.action)
     }
 }

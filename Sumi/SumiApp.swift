@@ -156,7 +156,7 @@ struct NoteWindowChrome: ViewModifier {
         content
             .overlay(alignment: .top) {
                 if let mode = app.telescope {
-                    TelescopeView(mode: mode).id(mode)
+                    TelescopeView(mode: mode, resume: app.telescopeResume).id(mode)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
