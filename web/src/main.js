@@ -1117,7 +1117,8 @@ function loadMermaid() {
       el.src = 'mermaid.min.js'
       el.onload = () => {
         const dark = opts.scheme === 'dark' || (opts.scheme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-        window.mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: dark ? 'dark' : 'default' })
+        // Errors are shown in the diagram's place; Mermaid's own error picture would pile up below the editor and push it away.
+        window.mermaid.initialize({ startOnLoad: false, suppressErrorRendering: true, securityLevel: 'strict', theme: dark ? 'dark' : 'default' })
         resolve(window.mermaid)
       }
       el.onerror = reject
@@ -1133,14 +1134,19 @@ function renderMermaid(pre, src) {
   pre.replaceWith(box)
   if (mermaidCache.has(src)) { box.innerHTML = mermaidCache.get(src); return }
   box.textContent = T('Rendering diagram…')
+  const id = 'mmd' + (++mermaidSeq)
   loadMermaid()
-    .then((m) => m.render('mmd' + (++mermaidSeq), src))
+    .then((m) => m.render(id, src))
     .then(({ svg }) => {
       if (mermaidCache.size > 40) mermaidCache.clear()
       mermaidCache.set(src, svg)
       if (box.isConnected) box.innerHTML = svg
     })
-    .catch((err) => { box.className = 'mermaid-box error'; box.textContent = String(err && err.message || err) })
+    .catch((err) => {
+      document.getElementById('d' + id)?.remove() // what Mermaid drew in, should it be left behind
+      box.className = 'mermaid-box error'
+      box.textContent = String(err && err.message || err)
+    })
 }
 
 const previewHooks = []
