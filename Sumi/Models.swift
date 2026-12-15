@@ -120,9 +120,11 @@ struct EditorOptions: Equatable {
     var aiComplete = false
     var aiAvailable = false
     var snippets: [Snippet] = []
+    var leader: LeaderMap
+    var isFile = false
 
-    var json: [String: Any] {
+    @MainActor var json: [String: Any] {
         ["vim": vim, "lineNumbers": lineNumbers, "lineWrap": lineWrap, "fontSize": fontSize, "vimrc": vimrc,
-         "clipboard": clipboard, "toolbar": toolbar, "readable": readable, "theme": theme, "customCSS": customCSS, "aiComplete": aiComplete, "ai": aiAvailable, "snippets": snippets.map(\.json), "lang": AppLanguage.isJapanese ? "ja" : "en"]
+         "clipboard": clipboard, "toolbar": toolbar, "readable": readable, "theme": theme, "customCSS": customCSS, "aiComplete": aiComplete, "ai": aiAvailable, "snippets": snippets.map(\.json), "leader": leader.json(isFile: isFile) ?? NSNull(), "lang": AppLanguage.isJapanese ? "ja" : "en"]
     }
 }

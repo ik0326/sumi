@@ -264,6 +264,7 @@ final class LibraryStore {
     /// Keeps the note as it is now in its revision history, unless it is the newest revision already.
     func checkpoint(_ id: String) {
         guard fileURL == nil, let note = notes[id] else { return }
+        lastRevisionAt[id] = Date() // the next edit need not keep this text again
         if let last = revisions(for: id).first, last.body == note.body, last.title == note.title { return }
         snapshot(note)
     }
@@ -1085,6 +1086,7 @@ final class LibraryStore {
     - `:w` save / `:n` `:N` next and previous note / `:e {path}` open a Markdown file or folder / `:p` preview / `:side` side by side / `:cmd {command id}`
     - Returning to normal mode switches the input source back to ASCII
     - Yank and paste share the macOS clipboard
+    - **Leader key**: press `Space` in normal mode, the preview or the lists, and the keys that can follow appear. `Space Space` finds notes, `Space /` searches the text, `Space c p` shows the preview. Change them in the vimrc with `nnoremap <leader>…`
     - Add mappings such as `imap jj <Esc>` to the vimrc in Settings (`⌘,`) › Editor
 
     ## 3. Writing
@@ -1235,6 +1237,7 @@ final class LibraryStore {
     - `:w` 保存 / `:n` `:N` 次・前のノート / `:e {パス}` Markdown ファイルやフォルダを開く / `:p` プレビュー / `:side` 左右分割 / `:cmd {コマンドID}`
     - ノーマルモードに戻ると、日本語入力が自動で英数に切り替わります
     - ヤンクとペーストは macOS のクリップボードと共通です
+    - **リーダーキー**：ノーマルモード、プレビュー、一覧で `Space` を押すと、続けて押せるキーが出ます。`Space Space` でノートを探す、`Space /` で全文検索、`Space c p` でプレビュー。vimrc の `nnoremap <leader>…` で変えられます
     - 設定（`⌘,`）› エディタ の vimrc に `imap jj <Esc>` などのキーマップを書けます
 
     ## 3. 書く

@@ -21,6 +21,7 @@ import 'katex/dist/katex.min.css'
 import './themes.css'
 import './style.css'
 import { hclDescription, hclHighlight } from './hcl.js'
+import { createLeader } from './leader.js'
 import { toTemplate, slashSnippets, fenceSnippets, mermaidKind, mermaidWords, mermaidSymbols, mermaidDiagrams } from './snippets.js'
 
 hljs.registerLanguage('hcl', hclHighlight)
@@ -1016,6 +1017,10 @@ try {
 function applyVimrc(text) {
   try { Vim.mapclear() } catch (e) {}
   const ctxOf = { i: 'insert', n: 'normal', v: 'visual' }
+  // As in LazyVim, H and L go to the previous and next note; the vimrc below can change them.
+  Vim.map('H', ':prev<CR>', 'normal')
+  Vim.map('L', ':next<CR>', 'normal')
+  leader.defineVimKeys(opts.leader)
   for (const raw of (text || '').split('\n')) {
     const line = raw.trim()
     if (!line || line.startsWith('"')) continue
@@ -1034,6 +1039,79 @@ function applyVimrc(text) {
     } catch (e) { console.warn('vimrc:', line, e) }
   }
 }
+
+// ---------- Leader key ----------
+const leader = createLeader({
+  post,
+  run: runCommand,
+  map: (lhs, rhs, remap, ctx) => (remap ? Vim.map : Vim.noremap)(lhs, rhs, ctx),
+  press: (key) => { const cm = getCM(view); if (cm) Vim.handleKey(cm, key, 'user') },
+  config: () => (opts.vim ? opts.leader : null),
+  /** Where a key goes: 'n', 'v' or 'preview'; null where the leader key is just a key. */
+  place(target) {
+    if (previewEl.contains(target)) return 'preview'
+    const vim = getCM(view)?.state.vim
+    if (!view.contentDOM.contains(target) || !vim || inInsert() || view.composing) return null
+    const input = vim.inputState
+    // In the middle of a Vim command (after f, r, d, " …) the key belongs to that command.
+    if (vim.expectLiteralNext || (input && (input.operator || (input.keyBuffer && input.keyBuffer.length) || input.registerName))) return null
+    return vim.visualMode ? 'v' : 'n'
+  },
+})
+document.addEventListener('keydown', (e) => {
+  if (!leader.key(e)) return
+  e.preventDefault()
+  e.stopImmediatePropagation()
+}, true)
+document.addEventListener('mousedown', () => leader.cancel(), true)
+window.addEventListener('blur', () => leader.cancel())
+
+// ---------- Tab after :e ----------
+let pathReq = 0
+let pathCycle = null // { input, head, items, index } while Tab goes through the candidates
+function pathKeys(e) {
+  const input = e.target
+  if (!(input instanceof HTMLInputElement) || !input.closest('.cm-vim-panel')) return
+  if (e.key === 'Shift') return
+  const m = /^(\s*e(?:d|di|dit)?\s+)(.*)$/.exec(input.value)
+  if (e.key !== 'Tab' || !m || e.ctrlKey || e.metaKey || e.altKey) { endPathCycle(); return }
+  e.preventDefault()
+  e.stopImmediatePropagation()
+  if (pathCycle && pathCycle.input === input) {
+    const n = pathCycle.items.length
+    showPath((pathCycle.index + (e.shiftKey ? n - 1 : 1)) % n)
+    return
+  }
+  post({ type: 'completePath', req: ++pathReq, path: m[2] })
+  pathCycle = null
+  pathInput = { input, head: m[1], value: input.value }
+}
+let pathInput = null
+function endPathCycle() {
+  pathCycle = null
+  pathInput = null
+  document.querySelector('.sumi-paths')?.remove()
+}
+function showPath(index) {
+  const c = pathCycle
+  c.index = index
+  c.input.value = c.head + c.items[index]
+  c.input.setSelectionRange(c.input.value.length, c.input.value.length)
+  let list = document.querySelector('.sumi-paths')
+  if (!list) {
+    list = document.createElement('div')
+    list.className = 'sumi-paths'
+    c.input.closest('.cm-vim-panel').appendChild(list)
+  }
+  list.replaceChildren(...c.items.map((item, i) => {
+    const el = document.createElement('span')
+    el.textContent = item.replace(/^.*\/(?=[^/])/, '')
+    if (i === index) el.className = 'on'
+    return el
+  }))
+  list.children[index].scrollIntoView({ block: 'nearest' })
+}
+document.addEventListener('keydown', pathKeys, true)
 
 // IME guard: outside insert mode, keys must reach Vim as plain ASCII. Ask the app to switch the
 // input source when the editor gets focus, and discard anything an IME composed in normal mode.
@@ -1359,6 +1437,16 @@ function showMessage(text, error) {
 }
 
 window.sumi = {
+  pathCompletions(p) {
+    const asked = pathInput
+    if (!asked || p.req !== pathReq || !asked.input.isConnected || asked.input.value !== asked.value) return
+    if (!p.items.length) return
+    pathCycle = { input: asked.input, head: asked.head, items: p.items, index: 0 }
+    if (p.items.length > 1) { showPath(0); return }
+    // The only one: the next Tab goes on inside it when it is a folder.
+    asked.input.value = asked.head + p.items[0]
+    endPathCycle()
+  },
   message(p) { showMessage(String(p && p.text || ''), !!(p && p.error)) },
   setNote(p) {
     flushChange()

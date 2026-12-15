@@ -159,6 +159,9 @@ struct NoteWindowChrome: ViewModifier {
                     TelescopeView(mode: mode).id(mode)
                 }
             }
+            .overlay(alignment: .bottom) {
+                if let leader = app.leader { LeaderPanel(state: leader).environment(app) }
+            }
             .sheet(isPresented: Binding(get: { app.showRevisions }, set: { app.showRevisions = $0 })) {
                 RevisionsView().environment(app)
             }
@@ -170,7 +173,7 @@ struct NoteWindowChrome: ViewModifier {
             }
             .background(WindowLevel(floating: app.alwaysOnTop))
             .onAppear { if activeState == .key { AppState.focused = app } }
-            .onChange(of: activeState) { if activeState == .key { AppState.focused = app } }
+            .onChange(of: activeState) { if activeState == .key { AppState.focused = app } else { app.leader = nil } }
             .modifier(ThemedWindow())
     }
 }

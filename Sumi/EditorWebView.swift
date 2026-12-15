@@ -218,6 +218,17 @@ struct EditorWebView: NSViewRepresentable {
                 }
             case "save":
                 app.run("core:save-note")
+            case "leader":
+                let place: LeaderPlace = msg["preview"] as? Bool == true ? .preview : .editor(visual: msg["visual"] as? Bool == true)
+                app.showLeader(msg["keys"] as? [String], in: place)
+            case "completePath":
+                guard let req = msg["req"] as? Int else { break }
+                let typed = msg["path"] as? String ?? ""
+                let cwd = store.documentDir?.path ?? NSHomeDirectory()
+                Task { [weak self] in
+                    let items = await Task.detached { PathCompletion.candidates(for: typed, cwd: cwd) }.value
+                    self?.app.editor.call("pathCompletions", ["req": req, "items": items])
+                }
             case "edit":
                 VimEdit.run(msg["path"] as? String ?? "", in: app)
             case "vimMode":

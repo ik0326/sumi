@@ -114,6 +114,7 @@ struct NoteListView: View {
             .listStyle(.inset)
             .focused($focus, equals: .list)
             .onKeyPress(phases: [.down, .repeat]) { press in
+                if app.handleLeader(press) { return .handled }
                 if press.modifiers == .control {
                     switch press.key.character {
                     case "h", "\u{8}": app.run("core:sidebar-focus"); return .handled

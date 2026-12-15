@@ -23,6 +23,7 @@ struct EditorPane: View {
     var body: some View {
         @Bindable var app = app
         let note = self.note
+        let leader = LeaderMap(vimrc: vimrc)
 
         VStack(spacing: 0) {
             if let note, let file = store.fileURL {
@@ -52,12 +53,13 @@ struct EditorPane: View {
                 readOnly: note?.trashed ?? true,
                 mode: app.viewMode,
                 options: EditorOptions(vim: vimEnabled, lineNumbers: lineNumbers, lineWrap: lineWrap,
-                                       fontSize: fontSize, vimrc: vimrc, imeSwitch: imeSwitch,
+                                       fontSize: fontSize, vimrc: leader.rest, imeSwitch: imeSwitch,
                                        clipboard: vimClipboard, toolbar: selectionToolbar, readable: readableWidth,
                                        theme: editorTheme, customCSS: Customization.shared.customCSS,
                                        aiComplete: aiInlineCompletion && AIRunner.unavailableReason == nil,
                                        aiAvailable: AIRunner.unavailableReason == nil,
-                                       snippets: Customization.shared.snippets),
+                                       snippets: Customization.shared.snippets,
+                                       leader: leader, isFile: store.fileURL != nil),
                 reloadToken: app.editorReloadToken &+ (note.flatMap { store.externalVersion[$0.id] } ?? 0),
                 pluginVersion: Customization.shared.pluginVersion,
                 store: store,

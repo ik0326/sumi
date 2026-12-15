@@ -6,6 +6,7 @@ struct SettingsView: View {
     " imap jj <Esc>
     " nmap H ^
     " nmap L $
+    " nnoremap <leader>gg :cmd core:telescope-toc<CR>
     """
 
     static let themes: [(id: String, name: String)] = [
@@ -158,6 +159,11 @@ struct SettingsView: View {
                         .overlay(RoundedRectangle(cornerRadius: 4).stroke(.quaternary))
                         .disabled(!vimEnabled)
                 }
+                hint("""
+                Space is the leader key: press it outside insert mode, in the preview or in the lists, and wait to see the keys.
+                Change it with  let mapleader = ","  and its keys with  nnoremap <leader>x :cmd command-id<CR>  (<Nop> removes one).
+                let g:sumi_leader_defaults = 0  removes all the built-in keys.
+                """)
             }
         }
         .formStyle(.grouped)

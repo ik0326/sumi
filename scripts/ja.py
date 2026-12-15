@@ -63,6 +63,13 @@ T = {
 "Cannot open %@: not a file or folder": "%@ は開けません: ファイルでもフォルダでもありません",
 "Cannot use key “%@”": "キー「%@」は使えません", "“%@” needs a command id": "「%@」にコマンド ID が必要です",
 "keymap.json is not valid JSON": "keymap.json が正しい JSON ではありません",
+"Find & File": "検索・ファイル", "Back & Next": "前・次へ移動", "Note": "ノート", "Window": "ウインドウ", "Toggle": "切り替え",
+"View & Format": "表示・整形", "Markup": "書式", "Insert": "挿入", "Table": "表", "Align": "揃え",
+"Toggle Line Wrap": "行の折り返しを切り替え", "Toggle Line Numbers": "行番号を切り替え", "Toggle Readable Line Length": "読みやすい行の長さを切り替え",
+"Toggle Dark Mode": "ダークモードを切り替え", "Open File or Folder…": "ファイルやフォルダを開く…", "Find Notes and Files": "ノートとファイルを探す",
+"Run a Command": "コマンドを実行", "Open First Note": "最初のノートを開く",
+"Space is the leader key: press it outside insert mode, in the preview or in the lists, and wait to see the keys.\nChange it with  let mapleader = \",\"  and its keys with  nnoremap <leader>x :cmd command-id<CR>  (<Nop> removes one).\nlet g:sumi_leader_defaults = 0  removes all the built-in keys.":
+"Space がリーダーキーです。挿入モード以外のエディタ、プレビュー、一覧で押して少し待つと、続くキーが出ます。\n変えるには  let mapleader = \",\"  、続くキーは  nnoremap <leader>x :cmd コマンドID<CR>  （<Nop> で外す）。\nlet g:sumi_leader_defaults = 0  で、最初から入っているキーをすべて外せます。",
 "Saved": "保存しました", "Not saved: %@": "保存できていません: %@", "Save Again": "もう一度保存",
 "The file was moved or deleted": "ファイルが移動または削除されています",
 "Some files could not be saved": "保存できていないファイルがあります",

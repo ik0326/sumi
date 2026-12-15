@@ -137,6 +137,8 @@ final class AppState {
     }
     static let quickNoteOnTopKey = "quickNoteAlwaysOnTop"
     var telescope: TelescopeMode?
+    /// The leader sequence being typed in this window.
+    var leader: LeaderState?
     var editorReloadToken = 0
     var showRevisions = false
 
@@ -189,6 +191,13 @@ final class AppState {
         .init(id: "view:toggle-side-by-side", title: "Toggle Side by Side", keys: "⌘P"),
         .init(id: "view:toggle-distraction-free", title: "Toggle Distraction Free", keys: "⌘⇧D"),
         .init(id: "view:toggle-sidebar", title: "Toggle Sidebar", keys: "⌘/"),
+        .init(id: "view:toggle-line-wrap", title: "Toggle Line Wrap"),
+        .init(id: "view:toggle-line-numbers", title: "Toggle Line Numbers"),
+        .init(id: "view:toggle-readable-width", title: "Toggle Readable Line Length"),
+        .init(id: "view:toggle-dark-mode", title: "Toggle Dark Mode"),
+        .init(id: "core:open-file", title: "Open File or Folder…", keys: "⌘O"),
+        .init(id: "core:show-telescope", title: "Find Notes and Files", keys: "⌘K"),
+        .init(id: "core:telescope-commands", title: "Run a Command"),
         .init(id: "window:toggle-always-on-top", title: "Float on Top", keys: "⌃⌘T"),
         .init(id: "application:install-command-line", title: "Install 'sumi' Command in PATH"),
         .init(id: "application:uninstall-command-line", title: "Uninstall 'sumi' Command from PATH"),
@@ -198,6 +207,7 @@ final class AppState {
         .init(id: "core:navigate-forward", title: "Go Forward", keys: "⌘→"),
         .init(id: "core:open-next-note", title: "Open Next Note"),
         .init(id: "core:open-prev-note", title: "Open Previous Note"),
+        .init(id: "core:open-first-note", title: "Open First Note"),
         .init(id: "core:sidebar-focus", title: "Focus Sidebar"),
         .init(id: "core:focus-note-list-bar", title: "Focus Note List", keys: "⌘1"),
         .init(id: "editor:focus-mde", title: "Focus Editor", keys: "⌘2"),
@@ -214,6 +224,7 @@ final class AppState {
         .init(id: "export-as-html:export", title: "Export as HTML…"),
         .init(id: "export-print:print", title: "Print / Save as PDF…"),
         .init(id: "core:toggle-inline-mark-tag", title: "Highlight"),
+        .init(id: "core:move-note", title: "Move to Notebook…"),
         .init(id: "core:duplicate-note", title: "Duplicate Note", keys: "⌘D"),
         .init(id: "core:pin-note-to-top", title: "Pin / Unpin Note"),
         .init(id: "core:delete-note", title: "Move Note to Trash", keys: "⌘⌫"),
@@ -264,7 +275,7 @@ final class AppState {
     /// is never handed back and forth.
     private static let windowCommands: Set<String> = [
         "core:new-note", "application:quick-note", "application:new-quick-note", "core:new-notebook",
-        "core:choose-template", "view:toggle-distraction-free", "view:toggle-sidebar", "window:toggle-always-on-top",
+        "core:choose-template", "core:open-file", "view:toggle-distraction-free", "view:toggle-sidebar", "window:toggle-always-on-top",
         "application:install-command-line", "application:uninstall-command-line",
         "core:find", "core:find-global", "core:find-clear", "core:clear-tag-filter",
         "core:toggle-telescope", "core:show-telescope", "core:telescope-commands", "core:telescope-notebooks",
@@ -273,13 +284,13 @@ final class AppState {
         "core:open-first-note", "core:sidebar-focus", "core:focus-note-list-bar",
     ]
 
-    private static let noteOnly: Set<String> = [
-        "core:delete-note", "core:duplicate-note", "core:pin-note-to-top", "editor:focus-tags", "editor:focus-title",
+    nonisolated private static let noteOnly: Set<String> = [
+        "core:delete-note", "core:duplicate-note", "core:move-note", "core:pin-note-to-top", "editor:focus-tags", "editor:focus-title",
         "core:show-editor-action-menu", "core:show-revisions", "editor:copy-link", "ai:title", "ai:tags",
     ]
 
     /// About a library note's title, place and metadata; a file has none of these.
-    static func isNoteOnly(_ id: String) -> Bool {
+    nonisolated static func isNoteOnly(_ id: String) -> Bool {
         noteOnly.contains(id) || id.hasPrefix("editor:change-note-status-")
     }
 
@@ -320,6 +331,14 @@ final class AppState {
             withAnimation {
                 if distractionFree { distractionFree = false; sidebarVisible = true } else { sidebarVisible.toggle() }
             }
+        case "view:toggle-line-wrap": Self.toggleSetting("lineWrap", default: true)
+        case "view:toggle-line-numbers": Self.toggleSetting("lineNumbers", default: false)
+        case "view:toggle-readable-width": Self.toggleSetting("readableWidth", default: false)
+        case "view:toggle-dark-mode":
+            let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            UserDefaults.standard.set(dark ? "light" : "dark", forKey: "appTheme")
+        case "core:open-file": FileOpener.shared.choose()
+        case "core:move-note": if selectedNote != nil { showTelescope(.moveToBook) }
         case "window:toggle-always-on-top": alwaysOnTop.toggle()
         case "application:install-command-line": CommandLineInstaller.install()
         case "application:uninstall-command-line": CommandLineInstaller.uninstall()
@@ -381,6 +400,10 @@ final class AppState {
             editor.call("command", ["id": id])
             editor.focus()
         }
+    }
+
+    private static func toggleSetting(_ key: String, default value: Bool) {
+        UserDefaults.standard.set(!(UserDefaults.standard.object(forKey: key) as? Bool ?? value), forKey: key)
     }
 
     private func setMode(_ mode: ViewMode) {
