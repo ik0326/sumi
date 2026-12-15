@@ -12,6 +12,7 @@ struct EditorPane: View {
     @AppStorage("imeSwitch") private var imeSwitch = true
     @AppStorage("vimClipboard") private var vimClipboard = true
     @AppStorage("selectionToolbar") private var selectionToolbar = true
+    @AppStorage("tableToolbar") private var tableToolbar = false
     @AppStorage("readableWidth") private var readableWidth = false
     @AppStorage("editorTheme") private var editorTheme = "default"
     @AppStorage("aiInlineCompletion") private var aiInlineCompletion = false
@@ -23,6 +24,7 @@ struct EditorPane: View {
     var body: some View {
         @Bindable var app = app
         let note = self.note
+        let leader = LeaderMap(vimrc: vimrc)
 
         VStack(spacing: 0) {
             if let note, let file = store.fileURL {
@@ -33,17 +35,32 @@ struct EditorPane: View {
                 backlinks(note)
                 Divider()
             }
+            if let error = store.saveError {
+                HStack(spacing: 8) {
+                    Label(String(format: L("Not saved: %@"), error), systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.red)
+                        .lineLimit(2)
+                    Spacer(minLength: 8)
+                    Button("Save Again") { app.run("core:save-note") }
+                }
+                .font(.callout)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 6)
+                .background(Color.red.opacity(0.1))
+                Divider()
+            }
             EditorWebView(
                 noteID: note?.id,
                 readOnly: note?.trashed ?? true,
                 mode: app.viewMode,
                 options: EditorOptions(vim: vimEnabled, lineNumbers: lineNumbers, lineWrap: lineWrap,
-                                       fontSize: fontSize, vimrc: vimrc, imeSwitch: imeSwitch,
-                                       clipboard: vimClipboard, toolbar: selectionToolbar, readable: readableWidth,
+                                       fontSize: fontSize, vimrc: leader.rest, imeSwitch: imeSwitch,
+                                       clipboard: vimClipboard, toolbar: selectionToolbar, tableToolbar: tableToolbar, readable: readableWidth,
                                        theme: editorTheme, customCSS: Customization.shared.customCSS,
                                        aiComplete: aiInlineCompletion && AIRunner.unavailableReason == nil,
                                        aiAvailable: AIRunner.unavailableReason == nil,
-                                       snippets: Customization.shared.snippets),
+                                       snippets: Customization.shared.snippets,
+                                       leader: leader, isFile: store.fileURL != nil),
                 reloadToken: app.editorReloadToken &+ (note.flatMap { store.externalVersion[$0.id] } ?? 0),
                 pluginVersion: Customization.shared.pluginVersion,
                 store: store,
@@ -164,7 +181,7 @@ struct EditorPane: View {
             .disabled(note.trashed)
             .onSubmit { app.editor.focus() }
 
-            HStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
                 Menu {
                     Button("No Notebook") { store.update(note.id, touch: false) { $0.bookId = nil } }
                     Divider()

@@ -21,6 +21,7 @@ import 'katex/dist/katex.min.css'
 import './themes.css'
 import './style.css'
 import { hclDescription, hclHighlight } from './hcl.js'
+import { createLeader } from './leader.js'
 import { toTemplate, slashSnippets, fenceSnippets, mermaidKind, mermaidWords, mermaidSymbols, mermaidDiagrams } from './snippets.js'
 
 hljs.registerLanguage('hcl', hclHighlight)
@@ -67,9 +68,10 @@ const previewEl = $('preview')
 const elMode = $('vim-mode')
 const elPos = $('pos')
 const elCount = $('count')
+const elMessage = $('message')
 
 // ---------- State ----------
-let opts = { vim: false, lineNumbers: false, lineWrap: true, fontSize: 14, vimrc: '', clipboard: true, toolbar: true, readable: false }
+let opts = { vim: false, lineNumbers: false, lineWrap: true, fontSize: 14, vimrc: '', clipboard: true, toolbar: true, tableToolbar: false, readable: false }
 let current = null // { id, readOnly }
 let mode = 'edit'
 let vimState = 'normal'
@@ -737,10 +739,11 @@ function selectionTip(state) {
   if (state.readOnly) return null
   const r = state.selection.main
   if (!r.empty) {
+    if (!opts.toolbar) return null
     return { kind: 'sel', pos: Math.min(r.from, r.to), above: true, create: () => ({ dom: makeBar(opts.ai ? TOOLBAR : TOOLBAR.filter((b) => b[2] !== 'ai:menu')) }) }
   }
   const line = state.doc.lineAt(r.head)
-  if (isTableLine(line.text)) {
+  if (opts.tableToolbar && isTableLine(line.text)) {
     return { kind: 'table', pos: line.from, above: true, create: () => ({ dom: makeBar(TABLE_BAR) }) }
   }
   return null
@@ -878,7 +881,7 @@ function extensions(readOnly) {
     indentUnit.of('    '),
     EditorState.tabSize.of(4),
     EditorState.allowMultipleSelections.of(true), // a snippet field that is used twice is typed in both places
-    tbC.of(opts.toolbar ? selToolbar : []),
+    tbC.of(opts.toolbar || opts.tableToolbar ? selToolbar : []),
     autocompletion({ override: [prose(slashSource), prose(linkSource), langSource, prose(emojiSource), codeSource], icons: false }),
     ghostField,
     ghostKeys,
@@ -993,6 +996,7 @@ Vim.defineEx('edit', 'e', (_cm, params) => {
 })
 Vim.defineEx('preview', 'p', () => runCommand('view:toggle-preview'))
 Vim.defineEx('side', 'side', () => runCommand('view:toggle-side-by-side'))
+Vim.defineEx('history', 'his', () => runCommand('core:show-revisions'))
 Vim.defineEx('cmd', 'cmd', (_cm, params) => {
   const id = (params.argString || '').trim()
   if (id) runCommand(id)
@@ -1015,6 +1019,12 @@ try {
 function applyVimrc(text) {
   try { Vim.mapclear() } catch (e) {}
   const ctxOf = { i: 'insert', n: 'normal', v: 'visual' }
+  // As in LazyVim, H and L go to the previous and next note; the vimrc below can change them.
+  Vim.map('H', ':prev<CR>', 'normal')
+  Vim.map('L', ':next<CR>', 'normal')
+  Vim.map('[b', ':prev<CR>', 'normal')
+  Vim.map(']b', ':next<CR>', 'normal')
+  leader.defineVimKeys(opts.leader)
   for (const raw of (text || '').split('\n')) {
     const line = raw.trim()
     if (!line || line.startsWith('"')) continue
@@ -1033,6 +1043,79 @@ function applyVimrc(text) {
     } catch (e) { console.warn('vimrc:', line, e) }
   }
 }
+
+// ---------- Leader key ----------
+const leader = createLeader({
+  post,
+  run: runCommand,
+  map: (lhs, rhs, remap, ctx) => (remap ? Vim.map : Vim.noremap)(lhs, rhs, ctx),
+  press: (key) => { const cm = getCM(view); if (cm) Vim.handleKey(cm, key, 'user') },
+  config: () => (opts.vim ? opts.leader : null),
+  /** Where a key goes: 'n', 'v' or 'preview'; null where the leader key is just a key. */
+  place(target) {
+    if (previewEl.contains(target)) return 'preview'
+    const vim = getCM(view)?.state.vim
+    if (!view.contentDOM.contains(target) || !vim || inInsert() || view.composing) return null
+    const input = vim.inputState
+    // In the middle of a Vim command (after f, r, d, " …) the key belongs to that command.
+    if (vim.expectLiteralNext || (input && (input.operator || (input.keyBuffer && input.keyBuffer.length) || input.registerName))) return null
+    return vim.visualMode ? 'v' : 'n'
+  },
+})
+document.addEventListener('keydown', (e) => {
+  if (!leader.key(e)) return
+  e.preventDefault()
+  e.stopImmediatePropagation()
+}, true)
+document.addEventListener('mousedown', () => leader.cancel(), true)
+window.addEventListener('blur', () => leader.cancel())
+
+// ---------- Tab after :e ----------
+let pathReq = 0
+let pathCycle = null // { input, head, items, index } while Tab goes through the candidates
+function pathKeys(e) {
+  const input = e.target
+  if (!(input instanceof HTMLInputElement) || !input.closest('.cm-vim-panel')) return
+  if (e.key === 'Shift') return
+  const m = /^(\s*e(?:d|di|dit)?\s+)(.*)$/.exec(input.value)
+  if (e.key !== 'Tab' || !m || e.ctrlKey || e.metaKey || e.altKey) { endPathCycle(); return }
+  e.preventDefault()
+  e.stopImmediatePropagation()
+  if (pathCycle && pathCycle.input === input) {
+    const n = pathCycle.items.length
+    showPath((pathCycle.index + (e.shiftKey ? n - 1 : 1)) % n)
+    return
+  }
+  post({ type: 'completePath', req: ++pathReq, path: m[2] })
+  pathCycle = null
+  pathInput = { input, head: m[1], value: input.value }
+}
+let pathInput = null
+function endPathCycle() {
+  pathCycle = null
+  pathInput = null
+  document.querySelector('.sumi-paths')?.remove()
+}
+function showPath(index) {
+  const c = pathCycle
+  c.index = index
+  c.input.value = c.head + c.items[index]
+  c.input.setSelectionRange(c.input.value.length, c.input.value.length)
+  let list = document.querySelector('.sumi-paths')
+  if (!list) {
+    list = document.createElement('div')
+    list.className = 'sumi-paths'
+    c.input.closest('.cm-vim-panel').appendChild(list)
+  }
+  list.replaceChildren(...c.items.map((item, i) => {
+    const el = document.createElement('span')
+    el.textContent = item.replace(/^.*\/(?=[^/])/, '')
+    if (i === index) el.className = 'on'
+    return el
+  }))
+  list.children[index].scrollIntoView({ block: 'nearest' })
+}
+document.addEventListener('keydown', pathKeys, true)
 
 // IME guard: outside insert mode, keys must reach Vim as plain ASCII. Ask the app to switch the
 // input source when the editor gets focus, and discard anything an IME composed in normal mode.
@@ -1340,17 +1423,35 @@ function pluginAPI(name) {
 }
 
 // A line at the bottom of the editor, like Vim's message line (errors in red). Plain text only.
-function vimMessage(text, error) {
+// Without Vim, or over the preview, it is in the status bar.
+let messageTimer = null
+function showMessage(text, error) {
   const cm = getCM(view)
-  if (!cm || !cm.openNotification) return
+  if (!cm || !cm.openNotification || mode === 'preview') {
+    elMessage.textContent = text
+    elMessage.className = error ? 'sumi-vim-error' : ''
+    clearTimeout(messageTimer)
+    messageTimer = setTimeout(() => { elMessage.textContent = '' }, error ? 4000 : 1500)
+    return
+  }
   const line = document.createElement('span')
   line.textContent = text
   if (error) line.className = 'sumi-vim-error'
-  cm.openNotification(line, { bottom: true, duration: 4000 })
+  cm.openNotification(line, { bottom: true, duration: error ? 4000 : 1500 })
 }
 
 window.sumi = {
-  vimMessage(p) { vimMessage(String(p && p.text || ''), !!(p && p.error)) },
+  pathCompletions(p) {
+    const asked = pathInput
+    if (!asked || p.req !== pathReq || !asked.input.isConnected || asked.input.value !== asked.value) return
+    if (!p.items.length) return
+    pathCycle = { input: asked.input, head: asked.head, items: p.items, index: 0 }
+    if (p.items.length > 1) { showPath(0); return }
+    // The only one: the next Tab goes on inside it when it is a folder.
+    asked.input.value = asked.head + p.items[0]
+    endPathCycle()
+  },
+  message(p) { showMessage(String(p && p.text || ''), !!(p && p.error)) },
   setNote(p) {
     flushChange()
     if (current) {
@@ -1401,7 +1502,7 @@ window.sumi = {
         vimC.reconfigure(opts.vim ? vim() : []),
         numC.reconfigure(opts.lineNumbers ? lineNumbers() : []),
         wrapC.reconfigure(opts.lineWrap ? EditorView.lineWrapping : []),
-        tbC.reconfigure(opts.toolbar ? selToolbar : []),
+        tbC.reconfigure(opts.toolbar || opts.tableToolbar ? selToolbar : []),
       ],
     })
     applyVimrc(opts.vimrc)

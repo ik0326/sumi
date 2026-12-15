@@ -69,6 +69,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MainActor.assumeIsolated { CommandLineBridge.start() }
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        MainActor.assumeIsolated {
+            let names = FileStores.unsavedNames()
+            guard !names.isEmpty else { return .terminateNow }
+            let alert = NSAlert()
+            alert.messageText = L("Some files could not be saved")
+            alert.informativeText = names.joined(separator: "\n") + "\n\n" + L("Your edits to them are lost if you quit now.")
+            alert.addButton(withTitle: L("Cancel"))
+            alert.addButton(withTitle: L("Quit Anyway"))
+            return alert.runModal() == .alertFirstButtonReturn ? .terminateCancel : .terminateNow
+        }
+    }
+
     func application(_ application: NSApplication, open urls: [URL]) {
         MainActor.assumeIsolated { FileOpener.shared.open(urls) }
     }
@@ -85,6 +98,21 @@ enum FileStores {
 
     /// Keyed by canonical path, so a link and its target share a store too.
     private static var stores: [String: WeakStore] = [:]
+    /// Files whose edits could not be written, kept here when their editor goes away so nothing is lost.
+    private static var unsaved: [LibraryStore] = []
+
+    /// Holds on to the store while it has edits that could not be saved; it goes on trying.
+    static func keepIfUnsaved(_ store: LibraryStore) {
+        unsaved.removeAll { !$0.hasUnsavedEdits || $0 === store }
+        if store.hasUnsavedEdits, !store.fileGone { unsaved.append(store) }
+    }
+
+    /// The names of the files that still have unsaved edits, after trying once more.
+    static func unsavedNames() -> [String] {
+        let live = stores.values.compactMap(\.store).filter { $0.hasUnsavedEdits && !$0.fileGone }
+        live.forEach { $0.flush() }
+        return live.filter { $0.saveError != nil }.compactMap { $0.fileURL?.lastPathComponent }.sorted()
+    }
 
     /// The live store for the file, or a new one. A link is edited through its target, so saving never
     /// replaces the link with a plain file. nil when the file cannot be opened.

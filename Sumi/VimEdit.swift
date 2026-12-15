@@ -38,6 +38,6 @@ enum VimEdit {
 
     private static func fail(_ message: String, in app: AppState) {
         NSSound.beep()
-        app.editor.call("vimMessage", ["text": message, "error": true])
+        app.editor.call("message", ["text": message, "error": true])
     }
 }

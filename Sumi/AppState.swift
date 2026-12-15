@@ -72,6 +72,13 @@ enum TelescopeMode: Hashable {
     case all, commands, notebooks, tags, noteActions, templates, moveToBook, toc, ai
 }
 
+/// A Telescope page as it was left for another one.
+struct TelescopePage {
+    let mode: TelescopeMode
+    let query: String
+    let index: Int
+}
+
 struct AppCommand: Identifiable {
     let id: String
     /// The English name; `title` is what is shown.
@@ -129,14 +136,22 @@ final class AppState {
             file?.app.viewMode = viewMode
         }
     }
-    var sidebarVisible = true
-    var distractionFree = false
+    /// The keyboard must not stay in a part of the window that goes away: it moves to the part next to it.
+    var sidebarVisible = true {
+        didSet { if oldValue, !sidebarVisible, sidebarHasFocus { listFocusRequest += 1 } }
+    }
+    var distractionFree = false {
+        didSet { if distractionFree, !oldValue, !editing.editor.hasFocus { editing.editor.focus() } }
+    }
+    @ObservationIgnored var sidebarHasFocus = false
     /// Keeps this window above other apps' windows. Quick Note windows remember it for next time.
     var alwaysOnTop = false {
         didSet { if isQuickNote { UserDefaults.standard.set(alwaysOnTop, forKey: Self.quickNoteOnTopKey) } }
     }
     static let quickNoteOnTopKey = "quickNoteAlwaysOnTop"
     var telescope: TelescopeMode?
+    /// The leader sequence being typed in this window.
+    var leader: LeaderState?
     var editorReloadToken = 0
     var showRevisions = false
 
@@ -154,6 +169,10 @@ final class AppState {
     @ObservationIgnored private var forward: [String] = []
     @ObservationIgnored private var navigating = false
     @ObservationIgnored private var telescopeFromEditor = false
+    /// The pages the open one was reached through; Esc goes back along them.
+    @ObservationIgnored private var telescopePath: [TelescopePage] = []
+    /// What to show again in the page Esc went back to.
+    @ObservationIgnored private(set) var telescopeResume: TelescopePage?
 
     /// On the state of a file shown in the main window: the main window's state. Commands about the window
     /// (moving between panes, Telescope, new notes…) are handed to it.
@@ -189,6 +208,16 @@ final class AppState {
         .init(id: "view:toggle-side-by-side", title: "Toggle Side by Side", keys: "⌘P"),
         .init(id: "view:toggle-distraction-free", title: "Toggle Distraction Free", keys: "⌘⇧D"),
         .init(id: "view:toggle-sidebar", title: "Toggle Sidebar", keys: "⌘/"),
+        .init(id: "view:toggle-line-wrap", title: "Toggle Line Wrap"),
+        .init(id: "view:toggle-line-numbers", title: "Toggle Line Numbers"),
+        .init(id: "view:toggle-readable-width", title: "Toggle Readable Line Length"),
+        .init(id: "view:toggle-dark-mode", title: "Toggle Dark Mode"),
+        .init(id: "application:settings", title: "Settings…", keys: "⌘,"),
+        .init(id: "application:quit", title: "Quit Sumi", keys: "⌘Q"),
+        .init(id: "core:focus-left", title: "Go to Left Pane"),
+        .init(id: "core:open-file", title: "Open File or Folder…", keys: "⌘O"),
+        .init(id: "core:show-telescope", title: "Find Notes and Files", keys: "⌘K"),
+        .init(id: "core:telescope-commands", title: "Run a Command"),
         .init(id: "window:toggle-always-on-top", title: "Float on Top", keys: "⌃⌘T"),
         .init(id: "application:install-command-line", title: "Install 'sumi' Command in PATH"),
         .init(id: "application:uninstall-command-line", title: "Uninstall 'sumi' Command from PATH"),
@@ -198,6 +227,7 @@ final class AppState {
         .init(id: "core:navigate-forward", title: "Go Forward", keys: "⌘→"),
         .init(id: "core:open-next-note", title: "Open Next Note"),
         .init(id: "core:open-prev-note", title: "Open Previous Note"),
+        .init(id: "core:open-first-note", title: "Open First Note"),
         .init(id: "core:sidebar-focus", title: "Focus Sidebar"),
         .init(id: "core:focus-note-list-bar", title: "Focus Note List", keys: "⌘1"),
         .init(id: "editor:focus-mde", title: "Focus Editor", keys: "⌘2"),
@@ -214,6 +244,7 @@ final class AppState {
         .init(id: "export-as-html:export", title: "Export as HTML…"),
         .init(id: "export-print:print", title: "Print / Save as PDF…"),
         .init(id: "core:toggle-inline-mark-tag", title: "Highlight"),
+        .init(id: "core:move-note", title: "Move to Notebook…"),
         .init(id: "core:duplicate-note", title: "Duplicate Note", keys: "⌘D"),
         .init(id: "core:pin-note-to-top", title: "Pin / Unpin Note"),
         .init(id: "core:delete-note", title: "Move Note to Trash", keys: "⌘⌫"),
@@ -264,7 +295,7 @@ final class AppState {
     /// is never handed back and forth.
     private static let windowCommands: Set<String> = [
         "core:new-note", "application:quick-note", "application:new-quick-note", "core:new-notebook",
-        "core:choose-template", "view:toggle-distraction-free", "view:toggle-sidebar", "window:toggle-always-on-top",
+        "core:choose-template", "core:open-file", "application:settings", "application:quit", "core:focus-left", "view:toggle-distraction-free", "view:toggle-sidebar", "window:toggle-always-on-top",
         "application:install-command-line", "application:uninstall-command-line",
         "core:find", "core:find-global", "core:find-clear", "core:clear-tag-filter",
         "core:toggle-telescope", "core:show-telescope", "core:telescope-commands", "core:telescope-notebooks",
@@ -273,13 +304,13 @@ final class AppState {
         "core:open-first-note", "core:sidebar-focus", "core:focus-note-list-bar",
     ]
 
-    private static let noteOnly: Set<String> = [
-        "core:delete-note", "core:duplicate-note", "core:pin-note-to-top", "editor:focus-tags", "editor:focus-title",
+    nonisolated private static let noteOnly: Set<String> = [
+        "core:delete-note", "core:duplicate-note", "core:move-note", "core:pin-note-to-top", "editor:focus-tags", "editor:focus-title",
         "core:show-editor-action-menu", "core:show-revisions", "editor:copy-link", "ai:title", "ai:tags",
     ]
 
     /// About a library note's title, place and metadata; a file has none of these.
-    static func isNoteOnly(_ id: String) -> Bool {
+    nonisolated static func isNoteOnly(_ id: String) -> Bool {
         noteOnly.contains(id) || id.hasPrefix("editor:change-note-status-")
     }
 
@@ -320,6 +351,20 @@ final class AppState {
             withAnimation {
                 if distractionFree { distractionFree = false; sidebarVisible = true } else { sidebarVisible.toggle() }
             }
+        case "view:toggle-line-wrap": Self.toggleSetting("lineWrap", default: true)
+        case "view:toggle-line-numbers": Self.toggleSetting("lineNumbers", default: false)
+        case "view:toggle-readable-width": Self.toggleSetting("readableWidth", default: false)
+        case "view:toggle-dark-mode":
+            let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            UserDefaults.standard.set(dark ? "light" : "dark", forKey: "appTheme")
+        case "core:open-file": FileOpener.shared.choose()
+        case "application:quit": NSApp.terminate(nil)
+        case "application:settings":
+            // SwiftUI opens the Settings scene only from a view or its own menu item.
+            if let menu = NSApp.mainMenu?.items.first?.submenu,
+               let index = menu.items.firstIndex(where: { $0.keyEquivalent == "," }) { menu.performActionForItem(at: index) }
+        case "core:focus-left": run(editing.editor.hasFocus ? "core:focus-note-list-bar" : "core:sidebar-focus")
+        case "core:move-note": if selectedNote != nil { showTelescope(.moveToBook) }
         case "window:toggle-always-on-top": alwaysOnTop.toggle()
         case "application:install-command-line": CommandLineInstaller.install()
         case "application:uninstall-command-line": CommandLineInstaller.uninstall()
@@ -373,9 +418,7 @@ final class AppState {
         case "editor:change-note-status-onhold": setStatus(.onHold)
         case "editor:change-note-status-completed": setStatus(.completed)
         case "editor:change-note-status-dropped": setStatus(.dropped)
-        case "core:save-note":
-            editor.call("flush")
-            store.flush()
+        case "core:save-note": saveNow()
         default:
             // Formatting / table commands live in the editor.
             guard selectedNote != nil else { return }
@@ -383,6 +426,10 @@ final class AppState {
             editor.call("command", ["id": id])
             editor.focus()
         }
+    }
+
+    private static func toggleSetting(_ key: String, default value: Bool) {
+        UserDefaults.standard.set(!(UserDefaults.standard.object(forKey: key) as? Bool ?? value), forKey: key)
     }
 
     private func setMode(_ mode: ViewMode) {
@@ -603,6 +650,23 @@ final class AppState {
             _ = await app.editor.eval("window.sumi.flush(); true")
             withExtendedLifetime(webView) {}
             store.flush()
+            if store.fileURL != nil { FileStores.keepIfUnsaved(store) }
+        }
+    }
+
+    /// `:w` and ⌘S: typing is saved by itself, so this says how it went and marks the note in its history.
+    private func saveNow() {
+        let saving = Self.save(store: store, app: self)
+        Task {
+            await saving.value
+            if store.fileGone {
+                editor.call("message", ["text": L("The file was moved or deleted"), "error": true])
+            } else if store.saveError == nil {
+                if let id = selectedNoteID { store.checkpoint(id) }
+                editor.call("message", ["text": L("Saved")])
+            } else {
+                NSSound.beep() // the reason is shown above the editor
+            }
         }
     }
 
@@ -632,7 +696,7 @@ final class AppState {
 
     private func openEditor(_ path: String?) {
         // Edits that reached the store while it was being saved are written too.
-        file?.store.flush()
+        file.map { $0.store.flush(); FileStores.keepIfUnsaved($0.store) }
         guard let path else {
             file = nil
             return
@@ -835,7 +899,29 @@ final class AppState {
 
     func showTelescope(_ mode: TelescopeMode) {
         if telescope == nil { telescopeFromEditor = editing.editor.hasFocus }
+        telescopePath = []
+        telescopeResume = nil
         telescope = mode
+    }
+
+    /// Closes Telescope and runs what was chosen on `page`, which may open another page.
+    func leaveTelescope(_ page: TelescopePage, for action: () -> Void) {
+        let path = telescopePath, fromEditor = telescopeFromEditor
+        closeTelescope()
+        action()
+        if telescope == page.mode {
+            telescope = nil
+        } else if telescope != nil {
+            telescopePath = path + [page]
+            telescopeFromEditor = fromEditor
+        }
+    }
+
+    /// Esc: back to the page this one was opened from, or closed when there is none.
+    func telescopeBack() {
+        guard let page = telescopePath.popLast() else { return closeTelescope() }
+        telescopeResume = page
+        telescope = page.mode
     }
 
     func toggleTelescope(_ mode: TelescopeMode) {
@@ -844,8 +930,13 @@ final class AppState {
 
     func closeTelescope(restoreFocus: Bool = true) {
         telescope = nil
+        telescopePath = []
+        telescopeResume = nil
         if restoreFocus, telescopeFromEditor {
-            DispatchQueue.main.async { self.editing.editor.focus() }
+            DispatchQueue.main.async {
+                // The chosen item may have opened another page, which needs the keyboard itself.
+                if self.telescope == nil { self.editing.editor.focus() }
+            }
         }
     }
 

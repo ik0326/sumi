@@ -114,6 +114,7 @@ struct NoteListView: View {
             .listStyle(.inset)
             .focused($focus, equals: .list)
             .onKeyPress(phases: [.down, .repeat]) { press in
+                if app.handleLeader(press) { return .handled }
                 if press.modifiers == .control {
                     switch press.key.character {
                     case "h", "\u{8}": app.run("core:sidebar-focus"); return .handled
@@ -389,6 +390,10 @@ struct NoteActions: View {
             if let single {
                 Button("Duplicate") {
                     if let id = store.duplicate(single.id) { app.select(id) }
+                }
+                Button("Revision History…") {
+                    app.select(single.id)
+                    app.run("core:show-revisions")
                 }
             }
             Button(L(notes.count > 1 ? "Copy Links" : "Copy Link")) {

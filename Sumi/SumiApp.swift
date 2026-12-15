@@ -29,6 +29,10 @@ struct SumiApp: App {
         }
         .defaultSize(width: 640, height: 520)
 
+        Window("Sumi Help", id: HelpView.windowID) { HelpView().frame(minWidth: 480, minHeight: 360) }
+            .defaultSize(width: 780, height: 720)
+            .commandsRemoved()
+
         Settings {
             SettingsView()
                 .environment(store)
@@ -156,8 +160,11 @@ struct NoteWindowChrome: ViewModifier {
         content
             .overlay(alignment: .top) {
                 if let mode = app.telescope {
-                    TelescopeView(mode: mode).id(mode)
+                    TelescopeView(mode: mode, resume: app.telescopeResume).id(mode)
                 }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if let leader = app.leader { LeaderPanel(state: leader).environment(app) }
             }
             .sheet(isPresented: Binding(get: { app.showRevisions }, set: { app.showRevisions = $0 })) {
                 RevisionsView().environment(app)
@@ -170,7 +177,7 @@ struct NoteWindowChrome: ViewModifier {
             }
             .background(WindowLevel(floating: app.alwaysOnTop))
             .onAppear { if activeState == .key { AppState.focused = app } }
-            .onChange(of: activeState) { if activeState == .key { AppState.focused = app } }
+            .onChange(of: activeState) { if activeState == .key { AppState.focused = app } else { app.leader = nil } }
             .modifier(ThemedWindow())
     }
 }
@@ -241,6 +248,7 @@ struct QuickNoteView: View {
 struct AppCommands: Commands {
     let app: AppState
     @AppStorage("quickNoteKey") private var quickNoteKey = KeyCombo.quickNoteDefault
+    @Environment(\.openWindow) private var openWindow
 
     private func item(_ title: String, _ id: String) -> Button<Text> {
         Button(L(title)) { (AppState.focused ?? app).run(id) }
@@ -256,6 +264,11 @@ struct AppCommands: Commands {
                     NSWorkspace.shared.open(url)
                 }
             }
+        }
+
+        CommandGroup(replacing: .help) {
+            Button("Sumi Help") { openWindow(id: HelpView.windowID) }.keyboardShortcut("?")
+            Link("Sumi on GitHub", destination: URL(string: "https://github.com/ik0326/sumi")!)
         }
 
         CommandGroup(replacing: .newItem) {

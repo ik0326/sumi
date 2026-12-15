@@ -41,6 +41,7 @@ struct FileListView: View {
         .listStyle(.inset)
         .focused($focused)
         .onKeyPress(phases: [.down, .repeat]) { press in
+            if app.handleLeader(press) { return .handled }
             if press.modifiers == .control {
                 switch press.key.character {
                 case "h", "\u{8}": app.run("core:sidebar-focus"); return .handled
