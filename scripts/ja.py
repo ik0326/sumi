@@ -69,6 +69,8 @@ T = {
 "Toggle Line Wrap": "行の折り返しを切り替え", "Toggle Line Numbers": "行番号を切り替え", "Toggle Readable Line Length": "読みやすい行の長さを切り替え",
 "Toggle Dark Mode": "ダークモードを切り替え", "Open File or Folder…": "ファイルやフォルダを開く…", "Find Notes and Files": "ノートとファイルを探す",
 "j k  version    h l  view    ⌃D ⌃U  scroll": "j k  版を選択    h l  表示の切り替え    ⌃D ⌃U  スクロール",
+"No new tags were suggested.": "新しいタグの候補はありませんでした。", "Add another tag…": "ほかのタグを追加…", "New tag": "新しいタグ",
+"j k  move    Space  on / off    i  edit    a  add    ↩  add the tags to the note": "j k  移動    Space  付け外し    i  名前を直す    a  追加    ↩  ノートに付ける",
 "Changes": "変更点", "Compared with Now": "現在との比較", "Full Text": "全文", "Now": "現在", "No Changes": "変更はありません",
 "Title: %@ → %@": "タイトル: %@ → %@", "⋯ %d unchanged lines": "⋯ 変更のない %d 行",
 "Run a Command": "コマンドを実行", "Sumi Help": "Sumi ヘルプ", "Sumi on GitHub": "GitHub の Sumi", "Open First Note": "最初のノートを開く",

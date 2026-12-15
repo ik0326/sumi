@@ -1256,6 +1256,7 @@ final class LibraryStore {
     Available only on Macs that support Apple Intelligence (Settings › AI shows whether yours does). It runs on this Mac, so your notes are not sent anywhere.
 
     - `⌘⇧A`: summarize, key points, improve, proofread, translate, title and tag suggestions, questions about the note
+    - **Suggest Tags**: choose which tags to keep, correct them or add your own before they go on the note
     - **Suggestions while typing**: turn it on in Settings › AI, then pause at the end of a line to see a faint continuation. `Tab` accepts it
     - It works on the selection, or on the whole note when nothing is selected
 
@@ -1463,6 +1464,7 @@ final class LibraryStore {
     Apple Intelligence に対応した Mac でだけ使えます（使えるかどうかは 設定 › AI に表示されます）。この Mac の中だけで動くので、ノートの内容は外部に送られません。
 
     - `⌘⇧A`：要約、要点、推敲、誤字修正、翻訳、タイトル案、タグ案、ノートへの質問
+    - **タグ案**：付けたいタグだけ選び、名前を直したり足したりしてからノートに付けられます
     - **入力中の提案**：設定 › AI でオンにすると、行末で手を止めたときに続きが薄く表示されます。`Tab` で確定
     - 選択範囲があればそこだけ、なければノート全体が対象です
 

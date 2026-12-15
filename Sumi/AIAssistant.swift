@@ -225,6 +225,18 @@ struct AIPanelView: View {
     @State private var runner = AIRunner()
     @State private var question = ""
     @FocusState private var questionFocused: Bool
+    /// The finished suggestions of "Suggest Tags"; nil until then.
+    @State private var tags: [SuggestedTag]?
+    @State private var tagDraft = ""
+    @FocusState private var tagFocus: SuggestedTagsView.Field?
+
+    private var editingTag: Bool { tagFocus != nil && tagFocus != .list }
+
+    private var chosenTags: [String] {
+        ((tags ?? []).filter(\.on).map(\.name) + [tagDraft])
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
 
     private var result: String { runner.output.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var canApply: Bool { !result.isEmpty && !runner.running && !request.readOnly }
@@ -252,32 +264,37 @@ struct AIPanelView: View {
                 }
             }
 
-            ScrollView {
-                Group {
-                    if let error = runner.error {
-                        Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
-                    } else if runner.output.isEmpty {
-                        Text(runner.running ? L("Thinking…") : "").foregroundStyle(.secondary)
-                    } else {
-                        Text(runner.output).textSelection(.enabled)
+            if let shown = Binding($tags) {
+                SuggestedTagsView(tags: shown, draft: $tagDraft, focus: $tagFocus)
+            } else {
+                ScrollView {
+                    Group {
+                        if let error = runner.error {
+                            Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+                        } else if runner.output.isEmpty {
+                            Text(runner.running ? L("Thinking…") : "").foregroundStyle(.secondary)
+                        } else {
+                            Text(runner.output).textSelection(.enabled)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
+                .frame(maxHeight: .infinity)
+                .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
             }
-            .frame(maxHeight: .infinity)
-            .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
 
             HStack {
                 Text("On-device · Apple Intelligence").font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button("Close") { close() }.keyboardShortcut(.cancelAction)
+                // While a tag is being typed, Esc and Return belong to its field.
+                Button("Close") { close() }.keyboardShortcut(editingTag ? nil : .cancelAction)
                 Button("Try Again") { start() }.disabled(runner.running || (request.action == .ask && question.isEmpty))
                 Button("Copy") {
                     NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(result, forType: .string)
+                    NSPasteboard.general.setString(tags == nil ? result : chosenTags.joined(separator: ", "), forType: .string)
                 }
-                .disabled(result.isEmpty)
+                .disabled(tags == nil ? result.isEmpty : chosenTags.isEmpty)
                 applyButtons
             }
         }
@@ -285,6 +302,11 @@ struct AIPanelView: View {
         .frame(width: 620, height: 460)
         .onAppear {
             if request.action == .ask { questionFocused = true } else { start() }
+        }
+        .onChange(of: runner.running) {
+            guard request.action == .tags, !runner.running, runner.error == nil, !result.isEmpty else { return }
+            let present = (store.notes[request.noteID]?.tagIds ?? []).compactMap { store.tag($0)?.name }
+            tags = TagSuggestions.parse(result, without: present).map { SuggestedTag(name: $0) }
         }
         .onDisappear { runner.cancel() }
     }
@@ -302,14 +324,11 @@ struct AIPanelView: View {
             .disabled(canApply == false)
         case .tags:
             Button("Add Tags") {
-                for name in result.split(whereSeparator: { ",、\n".contains($0) }) {
-                    let tag = name.trimmingCharacters(in: CharacterSet(charactersIn: " #-*・"))
-                    if !tag.isEmpty, tag.count <= 30 { store.addTag(named: tag, to: request.noteID) }
-                }
+                for name in chosenTags { store.addTag(named: name, to: request.noteID) }
                 close()
             }
-            .keyboardShortcut(.defaultAction)
-            .disabled(canApply == false)
+            .keyboardShortcut(editingTag ? nil : .defaultAction)
+            .disabled(tags == nil || chosenTags.isEmpty || request.readOnly)
         default:
             if request.action.rewrites {
                 Button("Insert Below") { insertBelow() }.disabled(!canApply)
@@ -333,6 +352,8 @@ struct AIPanelView: View {
     }
 
     private func start() {
+        tags = nil
+        tagDraft = ""
         runner.run(request, question: question, existingTags: store.tags.map(\.name))
     }
 
