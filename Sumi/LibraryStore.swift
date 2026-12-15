@@ -1056,6 +1056,15 @@ final class LibraryStore {
         flush()
     }
 
+    /// The same text for the Help window, without what is only about the note.
+    static var guide: String {
+        let text = AppLanguage.isJapanese ? welcomeJA : welcomeEN
+        let end = text.range(of: "> [!NOTE]", options: .backwards)?.lowerBound ?? text.endIndex
+        return text[..<end].split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.hasPrefix("This note is also") && !$0.hasPrefix("このノート自体が") }
+            .joined(separator: "\n")
+    }
+
     private static let welcomeEN = #"""
     # Welcome to Sumi
 
@@ -1083,7 +1092,7 @@ final class LibraryStore {
     ## 2. Vim
 
     - Turn on **Vim keybindings** in Settings (`⌘,`) › Editor (off at first). Then the usual Vim commands work (`hjkl`, `dd`, `ciw`, `.`, macros, registers, `/` search, `:s` substitute …)
-    - `:w` save / `:n` `:N` next and previous note / `:e {path}` open a Markdown file or folder / `:p` preview / `:side` side by side / `:cmd {command id}`
+    - `:w` save / `:n` `:N` next and previous note / `:e {path}` open a Markdown file or folder / `:p` preview / `:side` side by side / `:history` revision history / `:cmd {command id}`
     - Returning to normal mode switches the input source back to ASCII
     - Yank and paste share the macOS clipboard
     - **Leader key**: press `Space` in normal mode, the preview or the lists, and the keys that can follow appear. `Space Space` finds notes, `Space /` searches the text, `Space c p` shows the preview. Change them in the vimrc with `nnoremap <leader>…`
@@ -1234,7 +1243,7 @@ final class LibraryStore {
     ## 2. Vim
 
     - 設定（`⌘,`）› エディタ で **Vim キーバインド** をオンにできます（最初はオフです）。オンにすると Vim の操作が使えます（`hjkl`, `dd`, `ciw`, `.`, マクロ, レジスタ, `/` 検索, `:s` 置換 …）
-    - `:w` 保存 / `:n` `:N` 次・前のノート / `:e {パス}` Markdown ファイルやフォルダを開く / `:p` プレビュー / `:side` 左右分割 / `:cmd {コマンドID}`
+    - `:w` 保存 / `:n` `:N` 次・前のノート / `:e {パス}` Markdown ファイルやフォルダを開く / `:p` プレビュー / `:side` 左右分割 / `:history` 変更履歴 / `:cmd {コマンドID}`
     - ノーマルモードに戻ると、日本語入力が自動で英数に切り替わります
     - ヤンクとペーストは macOS のクリップボードと共通です
     - **リーダーキー**：ノーマルモード、プレビュー、一覧で `Space` を押すと、続けて押せるキーが出ます。`Space Space` でノートを探す、`Space /` で全文検索、`Space c p` でプレビュー。vimrc の `nnoremap <leader>…` で変えられます

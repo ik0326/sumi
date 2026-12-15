@@ -71,7 +71,7 @@ T = {
 "j k  version    h l  view    ⌃D ⌃U  scroll": "j k  版を選択    h l  表示の切り替え    ⌃D ⌃U  スクロール",
 "Changes": "変更点", "Compared with Now": "現在との比較", "Full Text": "全文", "Now": "現在", "No Changes": "変更はありません",
 "Title: %@ → %@": "タイトル: %@ → %@", "⋯ %d unchanged lines": "⋯ 変更のない %d 行",
-"Run a Command": "コマンドを実行", "Open First Note": "最初のノートを開く",
+"Run a Command": "コマンドを実行", "Sumi Help": "Sumi ヘルプ", "Sumi on GitHub": "GitHub の Sumi", "Open First Note": "最初のノートを開く",
 "Space is the leader key: press it outside insert mode, in the preview or in the lists, and wait to see the keys.\nChange it with  let mapleader = \",\"  and its keys with  nnoremap <leader>x :cmd command-id<CR>  (<Nop> removes one).\nlet g:sumi_leader_defaults = 0  removes all the built-in keys.":
 "Space がリーダーキーです。挿入モード以外のエディタ、プレビュー、一覧で押して少し待つと、続くキーが出ます。\n変えるには  let mapleader = \",\"  、続くキーは  nnoremap <leader>x :cmd コマンドID<CR>  （<Nop> で外す）。\nlet g:sumi_leader_defaults = 0  で、最初から入っているキーをすべて外せます。",
 "Saved": "保存しました", "Not saved: %@": "保存できていません: %@", "Save Again": "もう一度保存",

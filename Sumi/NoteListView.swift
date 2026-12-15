@@ -391,6 +391,10 @@ struct NoteActions: View {
                 Button("Duplicate") {
                     if let id = store.duplicate(single.id) { app.select(id) }
                 }
+                Button("Revision History…") {
+                    app.select(single.id)
+                    app.run("core:show-revisions")
+                }
             }
             Button(L(notes.count > 1 ? "Copy Links" : "Copy Link")) {
                 NSPasteboard.general.clearContents()

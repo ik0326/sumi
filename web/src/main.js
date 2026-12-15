@@ -996,6 +996,7 @@ Vim.defineEx('edit', 'e', (_cm, params) => {
 })
 Vim.defineEx('preview', 'p', () => runCommand('view:toggle-preview'))
 Vim.defineEx('side', 'side', () => runCommand('view:toggle-side-by-side'))
+Vim.defineEx('history', 'his', () => runCommand('core:show-revisions'))
 Vim.defineEx('cmd', 'cmd', (_cm, params) => {
   const id = (params.argString || '').trim()
   if (id) runCommand(id)
